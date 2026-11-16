@@ -66,6 +66,32 @@
         </Border>
 
         <!-- ================================================ Conținut ==== -->
-        <ContentControl x:Name="ViewHost" Grid.Column="1" />
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Anunțul unei versiuni noi. Apare doar când GitHub are una mai nouă. -->
+            <Border x:Name="UpdateBanner" Grid.Row="0" Style="{StaticResource Banner}"
+                    CornerRadius="0" Padding="26,10" Visibility="Collapsed">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="UpdateBannerText" Grid.Column="0" VerticalAlignment="Center"
+                               TextWrapping="Wrap" FontWeight="SemiBold" />
+                    <Button Grid.Column="1" Content="Vezi ce e nou" Margin="12,0,0,0"
+                            Click="OnShowUpdate" />
+                    <Button Grid.Column="2" Content="Ascunde" Style="{StaticResource GhostButton}"
+                            Margin="6,0,0,0" Click="OnHideUpdate" />
+                </Grid>
+            </Border>
+
+            <ContentControl x:Name="ViewHost" Grid.Row="1" />
+        </Grid>
     </Grid>
 </Window>

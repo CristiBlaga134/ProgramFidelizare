@@ -22,6 +22,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Istoricul complet, pentru notele versiunii: commiturile de la eticheta anterioară.
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -41,12 +44,41 @@ jobs:
       - name: Teste
         run: dotnet test -c Release
 
+      # Versiune fixată: scriptul installerului e scris și verificat pe Inno Setup 6.7.
+      # Trecerea la o versiune majoră nouă se face intenționat, nu la primul release.
       - name: Instalare Inno Setup
-        run: choco install innosetup --no-progress -y
+        run: choco install innosetup --version=6.7.1 --no-progress -y
 
       - name: Compilare installer
         shell: pwsh
         run: ./installer/build-installer.ps1
+
+      # Programul instalat nu instalează o versiune fără amprentă: o descarcă, o
+      # compară cu fișierul .sha256 și refuză orice nepotrivire.
+      - name: Amprenta installerului
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem installer/Output/ProgramFidelizare-Setup-*.exe | Select-Object -First 1
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($setup.Name)" | Out-File -Encoding ascii -NoNewline "$($setup.FullName).sha256"
+          Write-Host "$hash  $($setup.Name)"
+
+      # Notele apar în fereastra de actualizare din magazin, deci sunt în română:
+      # mesajele commiturilor de la versiunea anterioară încoace.
+      - name: Notele versiunii
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $previous = git describe --tags --abbrev=0 "$tag^" 2>$null
+          if ($LASTEXITCODE -eq 0 -and $previous) {
+            $lines = git log --no-merges --pretty="- %s" "$previous..$tag"
+            $header = "Ce s-a schimbat față de $($previous):"
+          } else {
+            $lines = @('- Prima versiune publicată.')
+            $header = 'Ce conține:'
+          }
+          @($header, '') + $lines | Out-File -Encoding utf8 release-notes.md
+          Get-Content release-notes.md
 
       - name: Publicare la Releases
         shell: pwsh
@@ -55,4 +87,5 @@ jobs:
         run: |
           $tag = '${{ github.ref_name }}'
           $setup = Get-ChildItem installer/Output/ProgramFidelizare-Setup-*.exe | Select-Object -First 1
-          gh release create $tag $setup.FullName --title "Program de fidelizare $tag" --generate-notes
+          gh release create $tag $setup.FullName "$($setup.FullName).sha256" `
+            --title "Program de fidelizare $tag" --notes-file release-notes.md

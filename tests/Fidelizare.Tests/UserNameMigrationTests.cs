@@ -164,6 +164,43 @@ public class UserNameMigrationTests : IDisposable
         Assert.Equal(["Cristian Popescu"], ReadNamesAfterMigration());
     }
 
+    [Fact]
+    public void Inainte_de_migrare_se_face_o_copie_a_bazei_in_forma_veche()
+    {
+        CreateVersion2Database(("cristi", "Cristian Popescu"));
+
+        ReadNamesAfterMigration();
+
+        var folder = DatabaseBackup.GetAutomaticFolder(_path);
+        var copy = Assert.Single(Directory.GetFiles(folder, "fidelizare-schema2-inainte-de-actualizare-*.db"));
+
+        // Copia păstrează forma veche: versiunea 2, cu coloana DisplayName.
+        using var connection = new SqliteConnection($"Data Source={copy};Mode=ReadOnly;Pooling=False");
+        connection.Open();
+
+        using var version = connection.CreateCommand();
+        version.CommandText = "PRAGMA user_version;";
+        Assert.Equal(2L, version.ExecuteScalar());
+
+        using var display = connection.CreateCommand();
+        display.CommandText = "SELECT DisplayName FROM Users;";
+        Assert.Equal("Cristian Popescu", display.ExecuteScalar());
+
+        // Ștergerea automată a copiilor zilnice nu o atinge.
+        Assert.Empty(DatabaseBackup.ListDaily(folder));
+    }
+
+    [Fact]
+    public void O_baza_noua_nu_produce_copie_inainte_de_creare()
+    {
+        var factory = new SqliteUnitOfWorkFactory(_path);
+        using (factory.Create())
+        {
+        }
+
+        Assert.False(Directory.Exists(DatabaseBackup.GetAutomaticFolder(_path)));
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

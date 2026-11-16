@@ -92,7 +92,7 @@ ProgramFidelizare.slnx
 │   ├── Fidelizare.Data     Stocarea în SQLite: schemă, migrări, repository-uri.
 │   └── Fidelizare.App      Interfața WPF.
 ├── tests/
-│   └── Fidelizare.Tests    115 teste: motorul de puncte, retururile, copiile, datele personale, importul.
+│   └── Fidelizare.Tests    135 de teste: motorul de puncte, retururile, copiile, datele personale, actualizările.
 └── docs/
 ```
 
@@ -172,16 +172,37 @@ exemplu o memorie externă sau un folder sincronizat, și se poate face oricând
 copie manuală. Copia se face prin mecanismul de backup al SQLite, deci este
 completă chiar cu programul pornit.
 
-## Versiuni noi
+## Versiuni noi și corecturi după livrare
 
-O etichetă de forma `v1.0.1`, urcată pe GitHub, compilează și publică singură
-installerul la Releases. Eticheta trebuie să corespundă cu `<Version>` din
-`src/Fidelizare.App/Fidelizare.App.csproj`.
+Programul instalat își caută singur versiunile noi pe GitHub Releases și le
+anunță printr-o bandă la pornire. Cu un clic, face o copie a datelor, descarcă
+installerul, îi verifică amprenta SHA-256, se închide, se instalează și
+repornește.
 
-```powershell
-git tag v1.0.1
-git push origin v1.0.1
-```
+Pentru a trimite o corectură magazinelor:
+
+1. Repari greșeala, cu un test care o prinde, și verifici că `dotnet test` trece.
+2. Mărești versiunea în `src/Fidelizare.App/Fidelizare.App.csproj` și în
+   `Directory.Build.props`: `1.2.0` → `1.2.1` pentru o corectură, `1.3.0`
+   pentru funcționalități noi.
+3. Faci commit, apoi urci commitul și eticheta:
+
+   ```powershell
+   git push
+   git tag v1.2.1
+   git push origin v1.2.1
+   ```
+
+4. GitHub Actions rulează testele, compilează installerul și îl publică la
+   Releases, cu amprenta și cu notele scrise din mesajele commiturilor. La
+   următoarea pornire, programul din magazin anunță versiunea nouă.
+
+Pentru o versiune de probă, bifează „pre-release” pe pagina ei de pe GitHub:
+programele instalate nu o văd, dar se poate instala de mână pe un calculator de
+test.
+
+Actualizatorul există începând cu versiunea care îl conține: un magazin cu o
+versiune mai veche trebuie actualizat o dată de mână.
 
 ## Mai multe case de marcat
 

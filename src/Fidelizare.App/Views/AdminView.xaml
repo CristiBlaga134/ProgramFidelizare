@@ -690,6 +690,20 @@
                                 <TextBlock Text="Despre program" Style="{StaticResource H2}" />
                                 <TextBlock x:Name="AboutText" Style="{StaticResource Caption}"
                                            Margin="0,8,0,0" TextWrapping="Wrap" />
+
+                                <TextBlock Text="ACTUALIZĂRI" Style="{StaticResource FieldLabel}" Margin="0,16,0,4" />
+                                <CheckBox x:Name="AutoUpdateCheck"
+                                          Content="Verifică la pornire dacă există o versiune nouă"
+                                          Click="OnAutoUpdateChanged" />
+                                <TextBlock Style="{StaticResource Caption}" Margin="24,4,0,0" TextWrapping="Wrap"
+                                           Text="Programul întreabă GitHub care e ultima versiune publicată. Nu trimite nicio informație despre magazin sau clienți. Fără internet, verificarea se sare." />
+
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button x:Name="CheckUpdateButton" Content="Verifică acum"
+                                            Style="{StaticResource SecondaryButton}" Click="OnCheckUpdateNow" />
+                                    <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Muted}"
+                                               Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>

@@ -30,6 +30,12 @@ internal static class DatabaseSchema
         if (version == CurrentVersion)
             return;
 
+        // O bază existentă se copiază înainte de a-i schimba structura. Migrarea
+        // merge doar înainte: dacă versiunea nouă a programului se dovedește
+        // greșită, copia este singurul drum înapoi.
+        if (version > 0)
+            BackupBeforeMigration(connection, version);
+
         using var transaction = connection.BeginTransaction();
 
         if (version < 1)
@@ -494,6 +500,37 @@ internal static class DatabaseSchema
             CREATE INDEX IX_Returns_Purchase ON PurchaseReturns (PurchaseId);
             CREATE INDEX IX_Returns_Date     ON PurchaseReturns (OccurredAt);
             """);
+    }
+
+    /// <summary>
+    /// Copia de dinaintea migrării, în folderul copiilor automate. Numele nu are
+    /// forma copiilor zilnice, deci ștergerea automată a celor vechi nu o atinge.
+    ///
+    /// Dacă nici copia nu se poate face, migrarea nu începe: programul refuză să
+    /// pornească cu un mesaj clar, în loc să modifice baza fără cale de întoarcere.
+    /// </summary>
+    private static void BackupBeforeMigration(SqliteConnection connection, int fromVersion)
+    {
+        var databasePath = connection.DataSource;
+        if (string.IsNullOrEmpty(databasePath) || !File.Exists(databasePath))
+            return;
+
+        var destination = Path.Combine(
+            DatabaseBackup.GetAutomaticFolder(databasePath),
+            $"fidelizare-schema{fromVersion}-inainte-de-actualizare-{DateTime.Now:yyyy-MM-dd-HHmmss}.db");
+
+        try
+        {
+            DatabaseBackup.Create(databasePath, destination);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(
+                $"Programul trebuie să actualizeze structura bazei de date (versiunea {fromVersion} → {CurrentVersion}), " +
+                $"dar nu a putut face întâi o copie de siguranță: {ex.Message} " +
+                "Baza de date nu a fost modificată. Verifică spațiul liber pe disc și dreptul de scriere în folder.",
+                ex);
+        }
     }
 
     private static void Execute(SqliteConnection connection, SqliteTransaction transaction, string sql)

@@ -428,6 +428,27 @@ codurilor generate de acum înainte; cardurile deja emise rămân neschimbate.
 - **Date demonstrative** — creează clienți inventați, ca să vedeți cum arată
   programul înainte de a avea clienți reali. Funcționează doar pe o bază goală.
 
+### Actualizări
+
+Când apare o versiune nouă a programului, de obicei cu o greșeală corectată, la
+pornire apare sus o bandă: **„Versiunea 1.2.0 a programului este disponibilă”**.
+
+1. Apăsați **Vezi ce e nou**. Fereastra arată ce s-a schimbat.
+2. Când nu e niciun client la casă, apăsați **Actualizează acum**. Programul face
+   o copie de siguranță a datelor, descarcă versiunea nouă, îi verifică amprenta,
+   se închide și o instalează.
+3. Windows poate cere parola de administrator a calculatorului. Fără ea,
+   actualizarea nu se face, iar programul rămâne deschis, ca înainte.
+4. După instalare, programul pornește singur. Datele rămân neatinse.
+
+**Mai târziu** sau **Ascunde** amână actualizarea; banda reapare la următoarea
+pornire. Din **Administrare → Sistem** se poate verifica oricând cu **Verifică
+acum**, sau se poate opri verificarea automată.
+
+> Programul doar întreabă GitHub care e ultima versiune publicată. Nu trimite
+> nimic despre magazin sau clienți. Fără internet, verificarea se sare și
+> programul funcționează normal.
+
 ### Import de clienți
 
 Dacă aveți deja o listă de clienți — într-un Excel, într-un caiet trecut pe
@@ -511,6 +532,10 @@ nevoie de ea. Verificați și pragul minim de revendicare din reguli.
 **Se poate folosi pe două calculatoare?**
 Da, dar necesită o configurare suplimentară. Vedeți secțiunea corespunzătoare
 din `README.md`.
+
+**A apărut o bandă cu o versiune nouă.**
+Este o actualizare a programului. Instalați-o când nu e niciun client la casă:
+**Vezi ce e nou → Actualizează acum**. Datele se copiază automat înainte.
 
 **Un client cere să-i ștergem datele.**
 Un administrator deschide fișa clientului și apasă „Anonimizează clientul”. Dacă

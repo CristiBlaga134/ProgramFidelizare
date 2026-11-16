@@ -325,6 +325,50 @@ Fiecare client se înscrie în tranzacția lui, nu într-una singură pentru tot
 fișierul: o linie greșită nu anulează munca celorlalte, iar raportul final spune
 exact ce a intrat și ce nu.
 
+## 4d. Actualizările
+
+Programul livrat își caută singur versiunile noi, ca o greșeală găsită după
+livrare să ajungă la magazin fără o vizită.
+
+**Publicarea.** O etichetă `v1.2.0` pornește `release.yml`: verifică faptul că
+eticheta corespunde versiunii din proiect, rulează testele, compilează
+installerul, îi calculează amprenta SHA-256 și publică la Releases installerul,
+fișierul `.sha256` și notele versiunii, scrise în română din mesajele
+commiturilor de la eticheta anterioară. Inno Setup e fixat pe 6.7.1, versiunea pe
+care a fost verificat scriptul.
+
+**Verificarea.** La pornirea ferestrei principale, în fundal, programul cere
+`/releases/latest` de la API-ul GitHub. Versiunile de probă și ciornele nu apar
+acolo, deci nu ajung la magazine. Logica de citire și comparare stă în Core
+(`ReleaseInfo`), fără rețea, și e testată. Orice eroare — fără internet, GitHub
+indisponibil, răspuns neașteptat — se ignoră: verificarea se reia la următoarea
+pornire.
+
+**Instalarea.** Doar la cerere, fiindcă închide programul:
+
+1. copie a bazei de date, `fidelizare-inainte-de-v1.2.0-….db`, în folderul copiilor;
+2. descărcarea installerului și a fișierului `.sha256`; o amprentă lipsă sau
+   diferită oprește totul și șterge fișierul descărcat;
+3. installerul pornește cu `/SILENT /CLOSEAPPLICATIONS`; Windows cere drepturi
+   de administrator, iar un refuz lasă programul deschis;
+4. programul se închide fără întrebarea obișnuită de confirmare;
+5. la final, installerul îl repornește cu `runasoriginaluser`, adică sub contul
+   care lucra în el, nu cu drepturile de administrator ale installerului.
+
+**Copia dinaintea migrării.** Independent de actualizator, `DatabaseSchema`
+copiază baza de date înainte de orice schimbare de structură
+(`fidelizare-schema3-inainte-de-actualizare-….db`). Migrările merg doar înainte,
+iar o versiune veche refuză o bază mai nouă, deci reinstalarea versiunii vechi
+nu e un drum înapoi; copia este. Dacă nici copia nu se poate face, migrarea nu
+începe. Numele acestor copii nu au forma celor zilnice, deci ștergerea automată
+nu le atinge.
+
+**Limita de securitate.** Amprenta apără de un fișier stricat sau incomplet, nu
+de un cont GitHub compromis: cine ar publica o versiune falsă ar publica și o
+amprentă potrivită. Apărarea reală este autentificarea în doi pași pe contul
+GitHub și, mai târziu, semnarea digitală a installerului, cu verificarea
+semnăturii înainte de rulare.
+
 ## 5. Securitate
 
 **Parolele** se păstrează ca amprente PBKDF2-HMAC-SHA256 cu 210.000 de iterații și
@@ -434,7 +478,7 @@ greșeala s-ar vedea abia în raportul de la sfârșitul zilei.
 
 ## 7. Testarea
 
-115 teste automate, concentrate acolo unde greșelile ar costa bani:
+135 de teste automate, concentrate acolo unde greșelile ar costa bani:
 
 - rotunjirea punctelor și aplicarea multiplicatorului de nivel;
 - încadrarea pe niveluri, la limitele pragurilor;
@@ -446,6 +490,8 @@ greșeala s-ar vedea abia în raportul de la sfârșitul zilei.
 - copiile de siguranță: conținutul complet, o copie pe zi, ștergerea celor vechi;
 - anonimizarea și exportul datelor unui client, inclusiv curățarea jurnalului;
 - raportul filtrat pe utilizator, pentru ecranul casierului;
+- actualizările: citirea versiunii publicate, compararea versiunilor, amprenta,
+  copia dinaintea migrării;
 - fereastra aniversară, inclusiv trecerea peste 31 decembrie și 29 februarie în
   anii nebisecți;
 - căutarea cu diacritice;

@@ -362,6 +362,7 @@ public partial class AdminView : UserControl, IRefreshable
 
         DatabasePathBox.Text = services.DatabasePath;
         LoadBackup();
+        LoadUpdates();
 
         var version = typeof(AdminView).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
         AboutText.Text =

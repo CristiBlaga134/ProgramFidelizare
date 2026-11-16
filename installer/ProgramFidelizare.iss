@@ -102,6 +102,10 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; Actualizarea pornită din program rulează silențios și închide programul. La
+; final îl repornește, cu drepturile utilizatorului care lucra în el, nu cu
+; drepturile de administrator ale installerului.
+Filename: "{app}\{#AppExeName}"; Flags: nowait runasoriginaluser skipifnotsilent
 
 [UninstallDelete]
 Type: files; Name: "{app}\fidelizare.config"

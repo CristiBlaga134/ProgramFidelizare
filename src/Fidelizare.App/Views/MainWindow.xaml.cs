@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Fidelizare.App.Infrastructure;
 using Fidelizare.Core.Model;
+using Fidelizare.Core.Services;
 
 namespace Fidelizare.App.Views;
 
@@ -54,7 +55,69 @@ public partial class MainWindow : Window
             : Visibility.Collapsed;
 
         ShowView("pos");
+
+        Loaded += async (_, _) => await CheckForUpdatesQuietlyAsync();
     }
+
+    private ReleaseInfo? _availableUpdate;
+
+    /// <summary>
+    /// Verificarea de la pornire. Rulează în fundal și nu spune nimic dacă nu
+    /// există internet sau GitHub nu răspunde: un program de casă nu se oprește
+    /// pentru asta.
+    /// </summary>
+    private async Task CheckForUpdatesQuietlyAsync()
+    {
+        try
+        {
+            if (!UpdateService.IsAutoCheckEnabled())
+                return;
+
+            var release = await UpdateService.CheckAsync(CancellationToken.None);
+            if (release is not null)
+                OfferUpdate(release);
+        }
+        catch (Exception)
+        {
+            // Fără internet, fără GitHub sau răspuns neașteptat: se încearcă la pornirea următoare.
+        }
+    }
+
+    /// <summary>Afișează banda cu versiunea nouă.</summary>
+    public void OfferUpdate(ReleaseInfo release)
+    {
+        _availableUpdate = release;
+        UpdateBannerText.Text = $"Versiunea {release.Version} a programului este disponibilă.";
+        UpdateBanner.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Deschide fereastra de actualizare; dacă instalarea a pornit, închide programul.</summary>
+    public void ShowUpdate(ReleaseInfo release)
+    {
+        var dialog = new UpdateWindow(release) { Owner = this };
+        dialog.ShowDialog();
+
+        if (dialog.InstallStarted)
+            CloseForUpdate();
+    }
+
+    /// <summary>
+    /// Închide programul fără întrebarea „Închizi programul?”: installerul așteaptă
+    /// executabilul eliberat, iar un dialog rămas deschis l-ar bloca.
+    /// </summary>
+    public void CloseForUpdate()
+    {
+        _signingOut = true;
+        Application.Current.Shutdown();
+    }
+
+    private void OnShowUpdate(object sender, RoutedEventArgs e)
+    {
+        if (_availableUpdate is not null)
+            ShowUpdate(_availableUpdate);
+    }
+
+    private void OnHideUpdate(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
 
     private void OnNavigate(object sender, RoutedEventArgs e)
     {
