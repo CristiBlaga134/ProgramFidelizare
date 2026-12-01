@@ -57,14 +57,24 @@ public partial class MainWindow : Window
         ShowView("pos");
 
         Loaded += async (_, _) => await CheckForUpdatesQuietlyAsync();
+
+        // Programul poate sta deschis zile întregi la casă; fără verificarea
+        // periodică, o corectură publicată dimineața s-ar vedea abia la repornire.
+        _updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = UpdateCheckInterval };
+        _updateTimer.Tick += async (_, _) => await CheckForUpdatesQuietlyAsync();
+        _updateTimer.Start();
+        Closed += (_, _) => _updateTimer.Stop();
     }
 
+    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(4);
+
+    private readonly System.Windows.Threading.DispatcherTimer _updateTimer;
     private ReleaseInfo? _availableUpdate;
 
     /// <summary>
-    /// Verificarea de la pornire. Rulează în fundal și nu spune nimic dacă nu
-    /// există internet sau GitHub nu răspunde: un program de casă nu se oprește
-    /// pentru asta.
+    /// Verificarea de la pornire și cea periodică. Rulează în fundal și nu spune
+    /// nimic dacă nu există internet sau GitHub nu răspunde: un program de casă nu
+    /// se oprește pentru asta.
     /// </summary>
     private async Task CheckForUpdatesQuietlyAsync()
     {
@@ -74,12 +84,15 @@ public partial class MainWindow : Window
                 return;
 
             var release = await UpdateService.CheckAsync(CancellationToken.None);
-            if (release is not null)
+
+            // Aceeași versiune deja anunțată nu se mai anunță: cine a apăsat
+            // „Ascunde” o revede abia la repornire, nu la fiecare 4 ore.
+            if (release is not null && release.Version != _availableUpdate?.Version)
                 OfferUpdate(release);
         }
         catch (Exception)
         {
-            // Fără internet, fără GitHub sau răspuns neașteptat: se încearcă la pornirea următoare.
+            // Fără internet, fără GitHub sau răspuns neașteptat: se încearcă la următoarea verificare.
         }
     }
 

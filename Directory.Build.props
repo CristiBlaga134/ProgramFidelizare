@@ -19,7 +19,7 @@
         de publicare (v1.1.0) trebuie să fie egală cu ea: pipeline-ul de release
         refuză altfel, ca installerul să nu poarte alt număr decât eticheta.
     -->
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
   </PropertyGroup>
 
 </Project>

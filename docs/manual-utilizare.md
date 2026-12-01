@@ -430,8 +430,10 @@ codurilor generate de acum înainte; cardurile deja emise rămân neschimbate.
 
 ### Actualizări
 
-Când apare o versiune nouă a programului, de obicei cu o greșeală corectată, la
-pornire apare sus o bandă: **„Versiunea 1.2.0 a programului este disponibilă”**.
+Când apare o versiune nouă a programului, de obicei cu o greșeală corectată, sus
+apare o bandă: **„Versiunea 1.2.0 a programului este disponibilă”**. Programul
+verifică la pornire și apoi la fiecare 4 ore, deci banda apare și dacă programul
+stă deschis zile întregi.
 
 1. Apăsați **Vezi ce e nou**. Fereastra arată ce s-a schimbat.
 2. Când nu e niciun client la casă, apăsați **Actualizează acum**. Programul face
