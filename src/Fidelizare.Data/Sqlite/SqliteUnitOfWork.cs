@@ -47,6 +47,18 @@ public sealed class SqliteUnitOfWorkFactory : IUnitOfWorkFactory
 
     public string DatabasePath { get; }
 
+    /// <summary>
+    /// Închide conexiunile păstrate în pool pentru această bază de date, ca fișierul
+    /// să poată fi mutat sau șters. Doar pentru ea: SqliteConnection.ClearAllPools
+    /// ar închide și conexiunile altor baze deschise în același proces, inclusiv
+    /// pe cele aflate în plină operațiune pe alt fir.
+    /// </summary>
+    public void ReleaseConnections()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        SqliteConnection.ClearPool(connection);
+    }
+
     public IUnitOfWork Create()
     {
         if (_openOnThread > 0)

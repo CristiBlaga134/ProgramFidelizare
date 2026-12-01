@@ -125,10 +125,27 @@ internal sealed class TestEnvironment : IDisposable
     /// <summary>Un fisier temporar in folderul testului, sters odata cu el.</summary>
     public string TempFile(string name) => Path.Combine(_folder, name);
 
+    private readonly List<SqliteUnitOfWorkFactory> _otherFactories = [];
+
+    /// <summary>
+    /// Deschide o altă bază de date din folderul testului, de exemplu o copie de
+    /// siguranță, și o închide odată cu testul.
+    /// </summary>
+    public SqliteUnitOfWorkFactory OpenFactory(string path)
+    {
+        var factory = new SqliteUnitOfWorkFactory(path);
+        _otherFactories.Add(factory);
+        return factory;
+    }
+
     public void Dispose()
     {
-        // Conexiunile din pool trebuie închise, altfel fișierul rămâne blocat pe Windows.
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        // Conexiunile din pool trebuie închise, altfel fișierul rămâne blocat pe
+        // Windows. Doar ale acestui test: golirea tuturor pool-urilor ar închide și
+        // conexiunile testelor care rulează în paralel.
+        Factory.ReleaseConnections();
+        foreach (var factory in _otherFactories)
+            factory.ReleaseConnections();
 
         try
         {

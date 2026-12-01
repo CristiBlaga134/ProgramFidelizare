@@ -53,19 +53,20 @@ public static class DatabaseBackup
                 Pooling = false,
             }.ToString();
 
-            using (var source = new SqliteConnection(sourceText))
-            using (var destination = new SqliteConnection(destinationText))
+            for (var attempt = 1; ; attempt++)
             {
-                source.Open();
-                destination.Open();
-                source.BackupDatabase(destination);
-
-                // Copia trebuie să fie un singur fișier, ușor de mutat pe o memorie
-                // externă. Fără trecerea pe jurnalul clasic, ar putea rămâne cu un
-                // „-wal” alături.
-                using var journal = destination.CreateCommand();
-                journal.CommandText = "PRAGMA journal_mode = DELETE;";
-                journal.ExecuteNonQuery();
+                try
+                {
+                    CopyOnce(sourceText, destinationText);
+                    break;
+                }
+                catch (SqliteException ex) when (IsBusy(ex) && attempt < MaxAttempts)
+                {
+                    // Baza a rămas blocată mai mult decât așteptarea de mai jos,
+                    // de exemplu o scriere lungă de pe altă casă. Se reîncearcă.
+                    DeleteIfExists(temporary);
+                    Thread.Sleep(TimeSpan.FromSeconds(attempt));
+                }
             }
 
             File.Move(temporary, destinationPath, overwrite: true);
@@ -143,6 +144,43 @@ public static class DatabaseBackup
 
         return removed;
     }
+
+    private const int MaxAttempts = 3;
+
+    private static void CopyOnce(string sourceText, string destinationText)
+    {
+        using var source = new SqliteConnection(sourceText);
+        using var destination = new SqliteConnection(destinationText);
+
+        source.Open();
+        destination.Open();
+
+        // API-ul de backup nu folosește temporizarea comenzilor din Microsoft.Data.Sqlite:
+        // dacă baza e blocată chiar în acel moment — un checkpoint, o scriere de pe
+        // altă casă, închiderea ultimei conexiuni — renunță imediat cu „database is
+        // locked”. Așteptarea setată aici îl face să aștepte eliberarea.
+        SetBusyTimeout(source);
+        SetBusyTimeout(destination);
+
+        source.BackupDatabase(destination);
+
+        // Copia trebuie să fie un singur fișier, ușor de mutat pe o memorie
+        // externă. Fără trecerea pe jurnalul clasic, ar putea rămâne cu un
+        // „-wal” alături.
+        using var journal = destination.CreateCommand();
+        journal.CommandText = "PRAGMA journal_mode = DELETE;";
+        journal.ExecuteNonQuery();
+    }
+
+    private static void SetBusyTimeout(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA busy_timeout = 10000;";
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>SQLITE_BUSY (5) sau SQLITE_LOCKED (6), cu toate variantele lor extinse.</summary>
+    private static bool IsBusy(SqliteException ex) => (ex.SqliteErrorCode & 0xFF) is 5 or 6;
 
     private static string DailyFileName(DateTime day) =>
         DailyPrefix + day.ToString(DailyDateFormat, CultureInfo.InvariantCulture) + ".db";

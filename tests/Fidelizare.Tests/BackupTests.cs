@@ -19,10 +19,50 @@ public class BackupTests
         Assert.True(File.Exists(copy));
         Assert.False(File.Exists(copy + "-wal"));
 
-        var restored = new SqliteUnitOfWorkFactory(copy);
+        var restored = env.OpenFactory(copy);
         using var uow = restored.Create();
         Assert.Single(uow.Purchases.GetForCustomer(customer.Id));
         Assert.Equal(75, uow.Points.GetBalance(customer.Id));
+    }
+
+    [Fact]
+    public async Task Copia_asteapta_daca_baza_e_blocata_pentru_scurt_timp_in_loc_sa_esueze()
+    {
+        using var env = new TestEnvironment();
+        var customer = env.Enroll();
+        env.Buy(customer.Id, 250m);
+
+        // Altă conexiune ține baza blocată exclusiv o jumătate de secundă, cum se
+        // întâmplă la un checkpoint sau la o scriere de pe altă casă din rețea.
+        env.Factory.ReleaseConnections();
+        using var locked = new ManualResetEventSlim();
+
+        var holder = Task.Run(() =>
+        {
+            using var connection = new Microsoft.Data.Sqlite.SqliteConnection(
+                $"Data Source={env.Factory.DatabasePath};Pooling=False");
+            connection.Open();
+
+            using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE; UPDATE Settings SET Value = Value;";
+            command.ExecuteNonQuery();
+
+            locked.Set();
+            Thread.Sleep(500);
+
+            command.CommandText = "COMMIT;";
+            command.ExecuteNonQuery();
+        });
+
+        locked.Wait();
+
+        var copy = env.TempFile("copie-blocata.db");
+        DatabaseBackup.Create(env.Factory.DatabasePath, copy);
+        await holder;
+
+        var restored = env.OpenFactory(copy);
+        using var uow = restored.Create();
+        Assert.Single(uow.Purchases.GetForCustomer(customer.Id));
     }
 
     [Fact]

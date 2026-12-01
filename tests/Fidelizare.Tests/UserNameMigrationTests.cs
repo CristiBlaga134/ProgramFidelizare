@@ -25,7 +25,7 @@ public class UserNameMigrationTests : IDisposable
     /// <summary>Construiește tabelul de conturi în forma dinaintea migrării.</summary>
     private void CreateVersion2Database(params (string Username, string Display)[] users)
     {
-        using var connection = new SqliteConnection($"Data Source={_path}");
+        using var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
         connection.Open();
 
         using (var create = connection.CreateCommand())
@@ -92,10 +92,27 @@ public class UserNameMigrationTests : IDisposable
         version.ExecuteNonQuery();
     }
 
+    private readonly List<SqliteUnitOfWorkFactory> _factories = [];
+
+    /// <summary>Fabrica obișnuită peste baza testului, închisă odată cu testul.</summary>
+    private SqliteUnitOfWorkFactory OpenFactory()
+    {
+        var factory = new SqliteUnitOfWorkFactory(_path);
+        _factories.Add(factory);
+        return factory;
+    }
+
+    /// <summary>Închide conexiunile acestui test, fără să le atingă pe ale testelor paralele.</summary>
+    private void ReleaseConnections()
+    {
+        foreach (var factory in _factories)
+            factory.ReleaseConnections();
+    }
+
     private List<string> ReadNamesAfterMigration()
     {
         // Deschiderea prin fabrica obișnuită declanșează migrarea.
-        var factory = new SqliteUnitOfWorkFactory(_path);
+        var factory = OpenFactory();
 
         using var uow = factory.Create();
         return uow.Users.GetAll().Select(u => u.Username).OrderBy(n => n).ToList();
@@ -141,9 +158,9 @@ public class UserNameMigrationTests : IDisposable
         CreateVersion2Database(("cristi", "Cristian Popescu"));
         _ = ReadNamesAfterMigration();
 
-        SqliteConnection.ClearAllPools();
+        ReleaseConnections();
 
-        using var connection = new SqliteConnection($"Data Source={_path}");
+        using var connection = new SqliteConnection($"Data Source={_path};Pooling=False");
         connection.Open();
 
         using var command = connection.CreateCommand();
@@ -158,7 +175,7 @@ public class UserNameMigrationTests : IDisposable
         CreateVersion2Database(("cristi", "Cristian Popescu"));
 
         Assert.Equal(["Cristian Popescu"], ReadNamesAfterMigration());
-        SqliteConnection.ClearAllPools();
+        ReleaseConnections();
 
         // A doua deschidere găsește schema deja la zi și nu mai atinge nimic.
         Assert.Equal(["Cristian Popescu"], ReadNamesAfterMigration());
@@ -193,7 +210,7 @@ public class UserNameMigrationTests : IDisposable
     [Fact]
     public void O_baza_noua_nu_produce_copie_inainte_de_creare()
     {
-        var factory = new SqliteUnitOfWorkFactory(_path);
+        var factory = OpenFactory();
         using (factory.Create())
         {
         }
@@ -203,7 +220,7 @@ public class UserNameMigrationTests : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
+        ReleaseConnections();
 
         try
         {
