@@ -23,7 +23,6 @@
     <Product>Program de fidelizare</Product>
     <AssemblyTitle>Program de fidelizare</AssemblyTitle>
     <Description>Program de fidelizare pentru magazine de haine: puncte, niveluri și recompense.</Description>
-    <Version>1.0.0</Version>
     <Copyright>© 2026</Copyright>
     <NeutralLanguage>ro-RO</NeutralLanguage>
   </PropertyGroup>

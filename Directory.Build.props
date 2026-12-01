@@ -14,7 +14,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>false</InvariantGlobalization>
     <Company>Program de fidelizare</Company>
-    <Version>1.0.0</Version>
+    <!--
+        Versiunea programului, într-un singur loc pentru toată soluția. Eticheta
+        de publicare (v1.1.0) trebuie să fie egală cu ea: pipeline-ul de release
+        refuză altfel, ca installerul să nu poarte alt număr decât eticheta.
+    -->
+    <Version>1.1.0</Version>
   </PropertyGroup>
 
 </Project>

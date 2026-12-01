@@ -182,10 +182,11 @@ repornește.
 Pentru a trimite o corectură magazinelor:
 
 1. Repari greșeala, cu un test care o prinde, și verifici că `dotnet test` trece.
-2. Mărești versiunea în `src/Fidelizare.App/Fidelizare.App.csproj` și în
-   `Directory.Build.props`: `1.2.0` → `1.2.1` pentru o corectură, `1.3.0`
-   pentru funcționalități noi.
-3. Faci commit, apoi urci commitul și eticheta:
+2. Mărești versiunea în `Directory.Build.props`, singurul loc unde e scrisă:
+   `1.2.0` → `1.2.1` pentru o corectură, `1.3.0` pentru funcționalități noi.
+3. Faci commit, apoi urci commitul și eticheta. Eticheta se pune **după**
+   commitul cu versiunea nouă, altfel publicarea se oprește la verificarea
+   versiunii:
 
    ```powershell
    git push

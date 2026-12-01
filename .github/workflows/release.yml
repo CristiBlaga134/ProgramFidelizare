@@ -4,7 +4,7 @@
 #   git tag v1.0.1
 #   git push origin v1.0.1
 #
-# Eticheta trebuie să corespundă versiunii din Fidelizare.App.csproj, altfel
+# Eticheta trebuie să corespundă versiunii din Directory.Build.props, altfel
 # installerul ar purta alt număr decât cel din eticheta versiunii.
 
 name: Release
@@ -36,7 +36,7 @@ jobs:
           $tag = '${{ github.ref_name }}'.TrimStart('v')
           $version = (dotnet msbuild src/Fidelizare.App/Fidelizare.App.csproj -getProperty:Version).Trim()
           if ($tag -ne $version) {
-            Write-Error "Eticheta v$tag nu corespunde versiunii din proiect ($version). Schimbă <Version> în proiect sau eticheta."
+            Write-Error "Eticheta v$tag nu corespunde versiunii din proiect ($version). Schimbă <Version> în Directory.Build.props, fă commit și pune eticheta pe commitul acela."
             exit 1
           }
           Write-Host "Versiunea $version"
