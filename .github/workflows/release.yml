@@ -69,16 +69,32 @@ jobs:
         shell: pwsh
         run: |
           $tag = '${{ github.ref_name }}'
-          $previous = git describe --tags --abbrev=0 "$tag^" 2>$null
-          if ($LASTEXITCODE -eq 0 -and $previous) {
+
+          # Eticheta anterioară: cea mai mare versiune mai mică decât cea de acum.
+          # Fără „git describe”, care la prima versiune iese cu eroare și lasă
+          # pasul eșuat chiar dacă notele s-au scris.
+          function Get-TagVersion([string] $name) {
+            $version = $null
+            if ([version]::TryParse($name.TrimStart('v'), [ref] $version)) { $version }
+          }
+
+          $current = Get-TagVersion $tag
+          $previous = git tag --list 'v*' |
+            Where-Object { $v = Get-TagVersion $_; $v -and $v -lt $current } |
+            Sort-Object { Get-TagVersion $_ } -Descending |
+            Select-Object -First 1
+
+          if ($previous) {
             $lines = git log --no-merges --pretty="- %s" "$previous..$tag"
             $header = "Ce s-a schimbat față de $($previous):"
           } else {
             $lines = @('- Prima versiune publicată.')
             $header = 'Ce conține:'
           }
+
           @($header, '') + $lines | Out-File -Encoding utf8 release-notes.md
           Get-Content release-notes.md
+          exit 0
 
       - name: Publicare la Releases
         shell: pwsh
