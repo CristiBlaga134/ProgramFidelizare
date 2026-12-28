@@ -1,10 +1,13 @@
 using System.Windows;
 using Fidelizare.App.Infrastructure;
+using Fidelizare.Core.Services;
 
 namespace Fidelizare.App.Views;
 
 public partial class LoginWindow : Window
 {
+    private ReleaseInfo? _availableUpdate;
+
     public LoginWindow()
     {
         InitializeComponent();
@@ -21,7 +24,42 @@ public partial class LoginWindow : Window
             LogoImage.Visibility = Visibility.Visible;
         }
 
-        Loaded += (_, _) => UsernameBox.Focus();
+        Loaded += async (_, _) =>
+        {
+            UsernameBox.Focus();
+            await CheckForUpdatesAsync();
+        };
+    }
+
+    /// <summary>
+    /// Versiunea nouă se anunță și aici, nu doar în fereastra principală: dacă tocmai
+    /// autentificarea are o problemă, corectura ei nu ar mai ajunge altfel la magazin.
+    /// Fără parolă se poate doar instala versiunea publicată, iar Windows cere oricum
+    /// drepturi de administrator pentru asta.
+    /// </summary>
+    private async Task CheckForUpdatesAsync()
+    {
+        _availableUpdate = await UpdateService.CheckQuietlyAsync();
+
+        if (_availableUpdate is null)
+            return;
+
+        UpdateBannerText.Text = $"Versiunea {_availableUpdate.Version} a programului este disponibilă.";
+        UpdateBanner.Visibility = Visibility.Visible;
+    }
+
+    private void OnShowUpdate(object sender, RoutedEventArgs e)
+    {
+        if (_availableUpdate is null)
+            return;
+
+        var update = new UpdateWindow(_availableUpdate) { Owner = this };
+        update.ShowDialog();
+
+        // Fără autentificare, programul se închide singur, iar installerul poate
+        // înlocui executabilul.
+        if (update.InstallStarted)
+            DialogResult = false;
     }
 
     private void OnLogin(object sender, RoutedEventArgs e)

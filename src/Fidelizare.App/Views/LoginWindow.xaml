@@ -41,6 +41,17 @@
 
                 <Button Content="Închide programul" Style="{StaticResource GhostButton}"
                         Margin="0,10,0,0" HorizontalAlignment="Center" IsCancel="True" Click="OnCancel" />
+
+                <!-- Jos, ca apariția ei să nu mute câmpurile în timp ce se tastează. -->
+                <Border x:Name="UpdateBanner" Style="{StaticResource Banner}" Margin="0,16,0,0"
+                        Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock x:Name="UpdateBannerText" TextWrapping="Wrap" FontWeight="SemiBold" TextAlignment="Center"
+                                   HorizontalAlignment="Center" />
+                        <Button Content="Vezi ce e nou" Style="{StaticResource GhostButton}"
+                                Margin="0,4,0,0" HorizontalAlignment="Center" Click="OnShowUpdate" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Border>
     </ScrollViewer>

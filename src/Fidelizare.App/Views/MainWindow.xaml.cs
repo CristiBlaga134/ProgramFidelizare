@@ -71,29 +71,15 @@ public partial class MainWindow : Window
     private readonly System.Windows.Threading.DispatcherTimer _updateTimer;
     private ReleaseInfo? _availableUpdate;
 
-    /// <summary>
-    /// Verificarea de la pornire și cea periodică. Rulează în fundal și nu spune
-    /// nimic dacă nu există internet sau GitHub nu răspunde: un program de casă nu
-    /// se oprește pentru asta.
-    /// </summary>
+    /// <summary>Verificarea de la pornire și cea periodică, în fundal.</summary>
     private async Task CheckForUpdatesQuietlyAsync()
     {
-        try
-        {
-            if (!UpdateService.IsAutoCheckEnabled())
-                return;
+        var release = await UpdateService.CheckQuietlyAsync();
 
-            var release = await UpdateService.CheckAsync(CancellationToken.None);
-
-            // Aceeași versiune deja anunțată nu se mai anunță: cine a apăsat
-            // „Ascunde” o revede abia la repornire, nu la fiecare 4 ore.
-            if (release is not null && release.Version != _availableUpdate?.Version)
-                OfferUpdate(release);
-        }
-        catch (Exception)
-        {
-            // Fără internet, fără GitHub sau răspuns neașteptat: se încearcă la următoarea verificare.
-        }
+        // Aceeași versiune deja anunțată nu se mai anunță: cine a apăsat
+        // „Ascunde” o revede abia la repornire, nu la fiecare 4 ore.
+        if (release is not null && release.Version != _availableUpdate?.Version)
+            OfferUpdate(release);
     }
 
     /// <summary>Afișează banda cu versiunea nouă.</summary>

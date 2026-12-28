@@ -73,6 +73,23 @@ public static class UpdateService
     }
 
     /// <summary>
+    /// Verificarea făcută din oficiu, la autentificare și în timpul zilei. Nu spune
+    /// nimic dacă e oprită din Administrare, dacă nu există internet sau dacă GitHub
+    /// nu răspunde: un program de casă nu se oprește pentru asta.
+    /// </summary>
+    public static async Task<ReleaseInfo?> CheckQuietlyAsync()
+    {
+        try
+        {
+            return IsAutoCheckEnabled() ? await CheckAsync(CancellationToken.None) : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Descarcă installerul și îi verifică amprenta. O versiune fără amprentă
     /// publicată, sau cu una care nu se potrivește, nu se instalează: fișierul ar
     /// putea fi incomplet sau altul decât cel publicat.

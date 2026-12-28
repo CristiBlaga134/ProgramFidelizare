@@ -337,9 +337,11 @@ fișierul `.sha256` și notele versiunii, scrise în română din mesajele
 commiturilor de la eticheta anterioară. Inno Setup e fixat pe 6.7.1, versiunea pe
 care a fost verificat scriptul.
 
-**Verificarea.** La pornirea ferestrei principale și apoi la fiecare 4 ore, în
-fundal, programul cere `/releases/latest` de la API-ul GitHub. O versiune deja
-anunțată nu se anunță din nou până la repornire. Versiunile de probă și ciornele nu apar
+**Verificarea.** La autentificare, la pornirea ferestrei principale și apoi la
+fiecare 4 ore, în fundal, programul cere `/releases/latest` de la API-ul GitHub. O versiune deja
+anunțată nu se anunță din nou până la repornire. Ecranul de autentificare o anunță
+și el, ca o greșeală apărută chiar la autentificare să se poată corecta tot de la
+distanță. Versiunile de probă și ciornele nu apar
 acolo, deci nu ajung la magazine. Logica de citire și comparare stă în Core
 (`ReleaseInfo`), fără rețea, și e testată. Orice eroare — fără internet, GitHub
 indisponibil, răspuns neașteptat — se ignoră: verificarea se reia la următoarea
