@@ -480,7 +480,7 @@ public sealed class PosViewModel : ViewModelBase
     public int PointsBalance => Summary?.PointsBalance ?? 0;
 
     /// <summary>Cuvântul de lângă numărul mare: „puncte” sau „de puncte”, după cum se spune.</summary>
-    public string PointsCaption => PointsText.Of(PointsBalance)[PointsBalance.ToString().Length..].Trim();
+    public string PointsCaption => PointsText.Unit(PointsBalance);
 
     public string InactiveText => Summary is { Customer.IsActive: false }
         ? "Contul acesta este dezactivat. Cheamă responsabilul."

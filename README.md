@@ -66,6 +66,14 @@ Dacă nu are cont, i se face unul din trei câmpuri: nume, prenume, telefon sau 
 
 ---
 
+## Ce vede responsabilul
+
+În **Rapoarte**: încasările, bonurile și clienții noi pe zile, punctele acordate față
+de cele folosite, cele mai bune zile ale săptămânii, recompensele cele mai cerute și
+un tabel zi cu zi. Perioada se alege: o zi, 7 sau 30 de zile, luna, anul.
+
+---
+
 ## Ce își configurează magazinul singur
 
 Programul este gândit ca o platformă, nu ca o aplicație cu reguli fixe. Din
@@ -108,7 +116,7 @@ ProgramFidelizare.slnx
 │   ├── Fidelizare.Data     Stocarea în SQLite: schemă, migrări, repository-uri.
 │   └── Fidelizare.App      Interfața WPF.
 ├── tests/
-│   └── Fidelizare.Tests    202 de teste: motorul de puncte, fluxul de la casă, retururile, copiile, datele personale, parolele, actualizările.
+│   └── Fidelizare.Tests    211 de teste: motorul de puncte, fluxul de la casă, retururile, copiile, datele personale, parolele, actualizările.
 └── docs/
 ```
 

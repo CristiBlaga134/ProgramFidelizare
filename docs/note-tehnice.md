@@ -333,6 +333,24 @@ folosite. Casierul nu poate anula doar recompensa de pe un bon valabil: ar răm�
 reducere neplătită. Recompensele acordate înainte de versiunea 1.3 nu au legătura și se
 anulează separat.
 
+## 4ter. Graficele din Rapoarte
+
+`TrendChart` este un control desenat direct, cu două forme: coloane și linii. O
+bibliotecă de grafice ar fi mărit executabilul și ar fi trebuit ținută la zi pentru
+două desene simple.
+
+Datele vin din `ReportingService.GetTrend`, care numără exact ca `GetPeriodReport`. Un
+test compară suma bucăților cu totalul: un grafic care nu se potrivește cu cifra de
+deasupra lui nu ar mai fi crezut.
+
+- **O singură axă.** Încasările și numărul de bonuri nu se suprapun: două scări pe
+  același desen sugerează legături care nu există. Se comută între ele.
+- **Culorile** graficului de puncte sunt violet și portocaliu, nu verdele și roșul din
+  restul programului, pe care cine nu le distinge le-ar vedea la fel. Diferența a fost
+  verificată prin calcul. Graficele cu o singură măsură folosesc culoarea magazinului.
+- **Zilele fără vânzări** apar cu zero, dar orele care nu au venit încă nu apar deloc.
+- **Tabelul** de sub grafice are aceleași cifre, deci nimic nu depinde de mouse.
+
 ## 4c. Schimbul de date
 
 Importul și exportul trec prin CSV cu **punct și virgulă**, nu virgulă: în
@@ -536,7 +554,7 @@ greșeala s-ar vedea abia în raportul de la sfârșitul zilei.
 
 ## 7. Testarea
 
-202 de teste automate, concentrate acolo unde greșelile ar costa bani:
+211 de teste automate, concentrate acolo unde greșelile ar costa bani:
 
 - rotunjirea punctelor și aplicarea multiplicatorului de nivel;
 - încadrarea pe niveluri, la limitele pragurilor;
@@ -552,6 +570,8 @@ greșeala s-ar vedea abia în raportul de la sfârșitul zilei.
 - rolurile: ce refuză serviciile casierului și responsabilului, schimbarea telefonului
   de la casă;
 - raportul filtrat pe utilizator;
+- graficele: suma orelor, zilelor și lunilor dă exact cifrele perioadei, cu tot cu
+  retururi, anulări și bonusuri;
 - actualizările: citirea versiunii publicate, compararea versiunilor, amprenta,
   copia dinaintea migrării;
 - recuperarea parolei: codul folosit o singură dată, anularea lui, blocarea după

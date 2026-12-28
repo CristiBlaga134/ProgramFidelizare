@@ -732,7 +732,7 @@ public sealed class LoyaltyService
             .LastOrDefault(r => r.UserId == actor.Id &&
                                 uow.Points.GetPurchaseOfTransaction(r.PointTransactionId) is null);
 
-        if (gift is not null && (purchase is null || gift.OccurredAt > purchase.OccurredAt))
+        if (gift is not null && (purchase is null || IsGiftLast(uow, actor, gift, purchase)))
         {
             return !gift.IsVoided && uow.Customers.GetById(gift.CustomerId) is { } giftCustomer
                 ? new UndoableSale { Customer = giftCustomer, Redemption = gift }
@@ -751,6 +751,22 @@ public sealed class LoyaltyService
             Purchase = purchase,
             Redemption = uow.Redemptions.GetForPurchase(purchase.Id),
         };
+    }
+
+    /// <summary>
+    /// Dacă produsul gratuit s-a dat după bon. Orele se păstrează la secundă, deci la
+    /// egalitate decide jurnalul, unde operațiunile stau în ordinea în care s-au făcut.
+    /// </summary>
+    private static bool IsGiftLast(IUnitOfWork uow, AppUser actor, Redemption gift, Purchase purchase)
+    {
+        if (gift.OccurredAt != purchase.OccurredAt)
+            return gift.OccurredAt > purchase.OccurredAt;
+
+        var last = uow.Audit.GetBetween(gift.OccurredAt, gift.OccurredAt.AddSeconds(1))
+            .Where(a => a.UserId == actor.Id && a.Action is ("PurchaseRecorded" or "RewardRedeemed"))
+            .MaxBy(a => a.Id);
+
+        return last?.Action == "RewardRedeemed";
     }
 
     /// <summary>

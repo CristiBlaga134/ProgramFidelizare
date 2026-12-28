@@ -59,6 +59,32 @@ public sealed class ProgramOverview
     public IReadOnlyList<TierBreakdown> ByTier { get; init; } = [];
 }
 
+/// <summary>Din cât în cât se împarte perioada pe grafic și în tabel.</summary>
+public enum TrendStep
+{
+    Hour,
+    Day,
+    Month,
+}
+
+/// <summary>Cifrele unei ore, zile sau luni, pentru grafice și pentru tabelul de sub ele.</summary>
+public sealed class TrendPoint
+{
+    public DateTime Start { get; init; }
+
+    public int PurchaseCount { get; set; }
+    public decimal NetSales { get; set; }
+    public decimal DiscountsGiven { get; set; }
+    public int PointsIssued { get; set; }
+    public int PointsRedeemed { get; set; }
+    public int NewCustomers { get; set; }
+
+    public decimal AverageBasket => PurchaseCount == 0 ? 0m : Math.Round(NetSales / PurchaseCount, 2);
+}
+
+/// <summary>De câte ori s-a folosit o recompensă într-o perioadă.</summary>
+public sealed record RewardUsage(string Name, int Count, int Points, decimal DiscountValue);
+
 public sealed class TierBreakdown
 {
     public required string TierName { get; init; }
@@ -137,11 +163,7 @@ public sealed class ReportingService
             // returul scade din ziua vânzării. La ele se adaugă bonusurile și corecțiile
             // în plus. Punctele întoarse la anularea unei recompense nu sunt acordate a
             // doua oară, deci rămân în afară.
-            PointsIssued = valid.Sum(p => Math.Max(0, p.PointsEarned - p.PointsReturned)) +
-                transactions
-                    .Where(t => t.Type is PointTransactionType.Welcome or PointTransactionType.Birthday
-                        or PointTransactionType.AdjustmentPlus)
-                    .Sum(t => t.Points),
+            PointsIssued = valid.Sum(KeptPoints) + transactions.Where(IsBonus).Sum(t => t.Points),
             PointsRedeemed = redemptions.Sum(r => r.PointsSpent),
             PointsExpired = transactions
                 .Where(t => t.Type == PointTransactionType.Expired)
@@ -262,29 +284,101 @@ public sealed class ReportingService
         return rows;
     }
 
-    /// <summary>Vânzările zilnice dintr-un interval, pentru graficul din tabloul de bord.</summary>
-    public IReadOnlyList<(DateTime Day, decimal Net, int Purchases)> GetDailySales(DateTime fromInclusive, DateTime toExclusive)
+    /// <summary>
+    /// Perioada împărțită pe ore, zile sau luni. Se numără exact ca în
+    /// <see cref="GetPeriodReport"/>, deci suma bucăților dă cifrele perioadei: un
+    /// grafic care nu se potrivește cu totalul de deasupra lui nu ar fi crezut.
+    ///
+    /// Bucățile fără vânzări apar cu zero, altfel graficul ar lipi între ele zilele
+    /// bune și ar ascunde perioadele slabe.
+    /// </summary>
+    public IReadOnlyList<TrendPoint> GetTrend(DateTime fromInclusive, DateTime toExclusive, TrendStep step)
     {
         using var uow = _factory.Create();
 
-        var byDay = uow.Purchases.GetBetween(fromInclusive, toExclusive)
-            .Where(p => !p.IsVoided)
-            .GroupBy(p => p.OccurredAt.Date)
-            .ToDictionary(g => g.Key, g => (Net: g.Sum(p => p.RemainingAmount), Count: g.Count()));
+        var points = new SortedDictionary<DateTime, TrendPoint>();
+        for (var start = Truncate(fromInclusive, step); start < toExclusive; start = Next(start, step))
+            points[start] = new TrendPoint { Start = start };
 
-        var result = new List<(DateTime, decimal, int)>();
+        TrendPoint At(DateTime moment) => points[Truncate(moment, step)];
 
-        // Zilele fără vânzări trebuie să apară cu zero, altfel graficul comprimă
-        // perioadele slabe și dă o imagine falsă.
-        for (var day = fromInclusive.Date; day < toExclusive.Date; day = day.AddDays(1))
+        foreach (var purchase in uow.Purchases.GetBetween(fromInclusive, toExclusive).Where(p => !p.IsVoided))
         {
-            result.Add(byDay.TryGetValue(day, out var value)
-                ? (day, value.Net, value.Count)
-                : (day, 0m, 0));
+            var point = At(purchase.OccurredAt);
+            point.PurchaseCount++;
+            point.NetSales += purchase.RemainingAmount;
+            point.DiscountsGiven += purchase.DiscountAmount;
+            point.PointsIssued += KeptPoints(purchase);
         }
 
-        return result;
+        foreach (var bonus in uow.Points.GetTransactionsBetween(fromInclusive, toExclusive).Where(IsBonus))
+            At(bonus.OccurredAt).PointsIssued += bonus.Points;
+
+        foreach (var redemption in uow.Redemptions.GetBetween(fromInclusive, toExclusive).Where(r => !r.IsVoided))
+            At(redemption.OccurredAt).PointsRedeemed += redemption.PointsSpent;
+
+        foreach (var customer in uow.Customers.Search(new CustomerQuery { IncludeInactive = true, Take = int.MaxValue }))
+        {
+            if (customer.EnrolledAt >= fromInclusive && customer.EnrolledAt < toExclusive)
+                At(customer.EnrolledAt).NewCustomers++;
+        }
+
+        return points.Values.ToList();
     }
+
+    /// <summary>
+    /// Media încasărilor pe fiecare zi a săptămânii, de luni până duminică. Zilele de
+    /// dinaintea primei vânzări nu se pun la socoteală: programul nu era încă folosit,
+    /// iar ele ar trage media în jos.
+    /// </summary>
+    public static IReadOnlyList<(DayOfWeek Day, decimal Average)> GetWeekdayAverages(IReadOnlyList<TrendPoint> days)
+    {
+        var used = days.SkipWhile(d => d.PurchaseCount == 0).ToList();
+
+        return Enumerable.Range(1, 7)
+            .Select(i => (DayOfWeek)(i % 7))
+            .Select(day =>
+            {
+                var matching = used.Where(d => d.Start.DayOfWeek == day).ToList();
+                return (day, matching.Count == 0 ? 0m : Math.Round(matching.Average(d => d.NetSales), 2));
+            })
+            .ToList();
+    }
+
+    /// <summary>Recompensele folosite în perioadă, cele mai cerute întâi.</summary>
+    public IReadOnlyList<RewardUsage> GetRewardUsage(DateTime fromInclusive, DateTime toExclusive)
+    {
+        using var uow = _factory.Create();
+
+        return uow.Redemptions.GetBetween(fromInclusive, toExclusive)
+            .Where(r => !r.IsVoided)
+            .GroupBy(r => r.RewardName)
+            .Select(g => new RewardUsage(g.Key, g.Count(), g.Sum(r => r.PointsSpent), g.Sum(r => r.DiscountValue)))
+            .OrderByDescending(u => u.Count).ThenByDescending(u => u.Points)
+            .ToList();
+    }
+
+    /// <summary>Punctele rămase la client dintr-un bon, după retururi.</summary>
+    private static int KeptPoints(Purchase purchase) => Math.Max(0, purchase.PointsEarned - purchase.PointsReturned);
+
+    /// <summary>Punctele date fără bon: înscriere, zi de naștere, corecții în plus.</summary>
+    private static bool IsBonus(PointTransaction transaction) =>
+        transaction.Type is PointTransactionType.Welcome or PointTransactionType.Birthday
+            or PointTransactionType.AdjustmentPlus;
+
+    private static DateTime Truncate(DateTime moment, TrendStep step) => step switch
+    {
+        TrendStep.Hour => moment.Date.AddHours(moment.Hour),
+        TrendStep.Month => new DateTime(moment.Year, moment.Month, 1),
+        _ => moment.Date,
+    };
+
+    private static DateTime Next(DateTime start, TrendStep step) => step switch
+    {
+        TrendStep.Hour => start.AddHours(1),
+        TrendStep.Month => start.AddMonths(1),
+        _ => start.AddDays(1),
+    };
 
     public IReadOnlyList<AuditEntry> GetAuditTrail(int take = 500)
     {

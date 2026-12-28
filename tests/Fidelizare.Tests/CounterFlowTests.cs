@@ -273,6 +273,9 @@ public class CounterFlowTests
         Assert.True(env.Loyalty.GetRules().AskReceiptNumber);
     }
 
+    [Fact]
+    public void Miile_se_despart_la_puncte() => Assert.Equal($"{4400:N0} de puncte", PointsText.Of(4400));
+
     [Theory]
     [InlineData(0, "0 puncte")]
     [InlineData(1, "1 punct")]

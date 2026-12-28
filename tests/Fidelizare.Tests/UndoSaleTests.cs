@@ -253,4 +253,31 @@ public class UndoSaleTests
         Assert.Equal(100, final.PointsRedeemed);
         Assert.Equal(1, final.RedemptionCount);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void In_aceeasi_secunda_conteaza_ordinea_nu_ora(bool giftLast)
+    {
+        using var env = new TestEnvironment();
+        var customer = CustomerWithPoints(env);
+        var gift = AddReward(env, RewardKind.FreeProduct);
+
+        void Give() => Assert.True(env.Loyalty.RedeemReward(
+            new RedeemRequest { CustomerId = customer.Id, RewardId = gift.Id }, env.Cashier).Success);
+
+        // Ceasul de test stă pe loc, deci ambele au exact aceeași oră.
+        if (giftLast)
+        {
+            Sell(env, customer, 100m);
+            Give();
+        }
+        else
+        {
+            Give();
+            Sell(env, customer, 100m);
+        }
+
+        Assert.Equal(giftLast, env.Loyalty.GetUndoableSale(env.Cashier)!.Purchase is null);
+    }
 }

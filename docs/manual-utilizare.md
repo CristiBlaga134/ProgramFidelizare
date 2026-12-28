@@ -318,18 +318,35 @@ Ambele cereri se rezolvă din fișa clientului.
 
 Pentru responsabil și administrator.
 
+Sus alegeți **perioada**: ziua curentă, ultimele 7 sau 30 de zile, luna sau anul. Se
+deschide pe ultimele 30 de zile. Tot ce urmează, până la „Starea programului”, este
+pentru perioada aleasă.
+
+**Cifrele perioadei** — încasări, număr de bonuri, bon mediu, puncte acordate, puncte
+folosite, puncte expirate.
+
+**Graficul mare** arată fiecare zi. Din colțul lui comutați între **Încasări**,
+**Bonuri** și **Clienți noi**. Pentru ziua curentă se vede pe ore, iar pentru an, pe
+luni. Treceți cu mouse-ul peste o coloană ca să vedeți cifra exactă.
+
+**Puncte acordate și folosite** — dacă linia violet este mereu mult deasupra celei
+portocalii, clienții strâng puncte, dar nu le folosesc. Merită să li se amintească.
+
+**Media încasărilor pe zi** — ce zi a săptămânii merge cel mai bine. Ajută la
+stabilirea turelor și a campaniilor. Apare la perioade de cel puțin două săptămâni.
+
+**Recompense folosite** — ce reduceri cer clienții cel mai des.
+
+**Tabelul pe zile** — aceleași cifre, zi cu zi, cu bonul mediu și reducerile date.
+
+**Clienți cu cel mai mare rulaj** — cine merită atenție specială.
+
 **Starea programului** — câți clienți sunt înscriși, câți au cumpărat în
 ultimele 90 de zile, câte puncte nefolosite există și distribuția pe niveluri.
 
 > „Puncte nefolosite” arată și o valoare în lei. Este suma pe care magazinul o
 > datorează clienților sub formă de reduceri viitoare. Merită urmărită: dacă
 > crește necontrolat, regulile sunt prea generoase.
-
-**Perioada selectată** — încasări, număr de bonuri, bon mediu, puncte acordate,
-puncte folosite, puncte expirate. Se poate alege ziua curentă, ultimele 7 sau 30
-de zile, luna sau anul.
-
-**Clienți cu cel mai mare rulaj** — cine merită atenție specială.
 
 **Operațiuni recente** — jurnalul corecțiilor, anulărilor și modificărilor de
 reguli, cu autorul fiecăreia.
