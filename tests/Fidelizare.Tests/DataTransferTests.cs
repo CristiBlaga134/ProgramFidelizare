@@ -36,7 +36,7 @@ public class DataTransferTests
         Assert.Equal(2, result.Value!.Created);
         Assert.Equal(120, result.Value.PointsGranted);
 
-        var found = env.Loyalty.FindByCardOrPhone("0722111222");
+        var found = env.Loyalty.FindExact("0722111222");
         Assert.NotNull(found);
         Assert.Equal("Popescu", found.LastName);
         Assert.Equal(120, env.Balance(found.Id));
@@ -52,7 +52,7 @@ public class DataTransferTests
 
         env.Transfer.ImportCustomers(path, env.Admin);
 
-        var found = env.Loyalty.FindByCardOrPhone("0722111222")!;
+        var found = env.Loyalty.FindExact("0722111222")!;
 
         // Clientul exista deja înainte de program: un bonus de înscriere acordat
         // acum ar fi o invenție care i-ar umfla soldul.
@@ -118,7 +118,7 @@ public class DataTransferTests
         var result = env.Transfer.ImportCustomers(path, env.Admin);
 
         Assert.Equal(1, result.Value!.Created);
-        Assert.Equal(new DateTime(1990, 6, 15), env.Loyalty.FindByCardOrPhone("0722111222")!.BirthDate);
+        Assert.Equal(new DateTime(1990, 6, 15), env.Loyalty.FindExact("0722111222")!.BirthDate);
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class DataTransferTests
         var result = env.Transfer.ImportCustomers(path, env.Admin);
         Assert.Equal(1, result.Value!.Created);
 
-        var customer = env.Loyalty.GetCustomer(env.Loyalty.FindByCardOrPhone("0722111222")!.Id)!;
+        var customer = env.Loyalty.GetCustomer(env.Loyalty.FindExact("0722111222")!.Id)!;
         Assert.Equal("Brașov", customer.CustomValues[oras]);
     }
 

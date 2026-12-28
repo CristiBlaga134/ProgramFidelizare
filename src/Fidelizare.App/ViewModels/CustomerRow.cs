@@ -31,8 +31,7 @@ public sealed class CustomerRow
     public int PurchaseCount { get; init; }
 
     public string FullName => Customer.FullName;
-    public string CardCode => Customer.CardCode;
-    public string? Phone => Customer.Phone;
+    public string? Contact => Customer.Contact;
     public bool IsActive => Customer.IsActive;
 
     public string LastPurchaseLabel => LastPurchaseAt?.ToString("dd.MM.yyyy") ?? "—";

@@ -196,8 +196,8 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Client" Width="2*"
                                                 Binding="{Binding Customer.FullName}" />
-                            <DataGridTextColumn Header="Card" Width="110"
-                                                Binding="{Binding Customer.CardCode}" />
+                            <DataGridTextColumn Header="Telefon / e-mail" Width="190"
+                                                Binding="{Binding Customer.Contact}" />
                             <DataGridTextColumn Header="Nivel" Width="110" Binding="{Binding TierName}" />
                             <DataGridTextColumn Header="Cumpărări" Width="110"
                                                 Binding="{Binding PurchaseCount}" />

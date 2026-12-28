@@ -284,7 +284,7 @@ public class LoyaltyServiceTests
         using var env = new TestEnvironment();
         var customer = env.Enroll(phone: "0722123456");
 
-        var found = env.Loyalty.FindByCardOrPhone("0722 123 456");
+        var found = env.Loyalty.FindExact("0722 123 456");
 
         Assert.NotNull(found);
         Assert.Equal(customer.Id, found.Id);

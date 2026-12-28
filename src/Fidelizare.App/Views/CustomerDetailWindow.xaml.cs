@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -67,7 +68,7 @@ public partial class CustomerDetailWindow : Window
         TierBadge.Background = BrushFromHex(_summary.Tier.ColorHex);
         InactiveBadge.Visibility = customer.IsActive ? Visibility.Collapsed : Visibility.Visible;
 
-        var contact = new List<string> { $"Card {customer.CardCode}" };
+        var contact = new List<string>();
         if (!string.IsNullOrWhiteSpace(customer.Phone))
             contact.Add(customer.Phone);
         if (!string.IsNullOrWhiteSpace(customer.Email))
@@ -256,7 +257,8 @@ public partial class CustomerDetailWindow : Window
         var dialog = new SaveFileDialog
         {
             Title = "Salvează datele clientului",
-            FileName = $"date-client-{_summary.Customer.CardCode}.txt",
+            FileName = "date-" + string.Join('-', _summary.Customer.FullName
+                .Split([' ', .. Path.GetInvalidFileNameChars()], StringSplitOptions.RemoveEmptyEntries)) + ".txt",
             Filter = "Text (*.txt)|*.txt",
             AddExtension = true,
         };
@@ -285,8 +287,8 @@ public partial class CustomerDetailWindow : Window
 
         if (!Dialogs.ConfirmDestructive(
                 $"Anonimizezi clientul {customer.FullName}?\n\n" +
-                "Se șterg definitiv numele, telefonul, e-mailul, data nașterii, observațiile, " +
-                "câmpurile proprii și codul de card, inclusiv din jurnalul de operațiuni. " +
+                "Se șterg definitiv numele, telefonul, e-mailul, data nașterii, observațiile " +
+                "și câmpurile proprii, inclusiv din jurnalul de operațiuni. " +
                 $"Cele {_summary.PointsBalance} puncte se anulează. Cumpărăturile rămân în rapoarte, fără nume.\n\n" +
                 "Operațiunea nu se poate anula. Dacă clientul vrea o copie a datelor, exportă-le înainte."))
         {

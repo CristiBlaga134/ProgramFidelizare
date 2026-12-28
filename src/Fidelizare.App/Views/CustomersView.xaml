@@ -32,7 +32,7 @@
             </Grid.ColumnDefinitions>
 
             <TextBox x:Name="SearchInput" Grid.Column="0"
-                     Text="Caută după nume, telefon sau cod de card"
+                     Text="Caută după nume, telefon sau e-mail"
                      TextChanged="OnSearchChanged" GotFocus="OnSearchGotFocus" />
 
             <CheckBox x:Name="IncludeInactive" Grid.Column="1" Content="Arată și clienții dezactivați"
@@ -45,8 +45,7 @@
         <DataGrid x:Name="Grid" Grid.Row="2" Margin="0,14,0,0" MouseDoubleClick="OnRowDoubleClick">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Nume" Width="2*" Binding="{Binding FullName}" />
-                <DataGridTextColumn Header="Card" Width="100" Binding="{Binding CardCode}" />
-                <DataGridTextColumn Header="Telefon" Width="120" Binding="{Binding Phone}" />
+                <DataGridTextColumn Header="Telefon / e-mail" Width="190" Binding="{Binding Contact}" />
 
                 <DataGridTemplateColumn Header="Nivel" Width="110">
                     <DataGridTemplateColumn.CellTemplate>

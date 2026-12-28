@@ -75,13 +75,26 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <StackPanel Margin="0,14,0,0" MaxWidth="400" HorizontalAlignment="Left">
+                                <!-- Ascuns cât timp la casă nu există o corectură a casierului: reducerea se
+                                     alege odată cu bonul, deci greșeala se îndreaptă înainte de înregistrare. -->
+                                <StackPanel Margin="0,14,0,0" MaxWidth="400" HorizontalAlignment="Left"
+                                            Visibility="Collapsed">
                                     <TextBlock Text="CASIERUL ÎȘI POATE ANULA RECOMPENSA (MINUTE)"
                                                Style="{StaticResource FieldLabel}" />
                                     <TextBox x:Name="SelfVoidBox" />
                                     <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
                                                Text="Cât timp după acordare casierul își poate corecta singur greșeala, fără să cheme responsabilul. Zero înseamnă că orice anulare trece prin responsabil." />
                                 </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="La casă" Style="{StaticResource H2}" />
+                                <CheckBox x:Name="AskReceiptCheck" Content="Casierul trece și numărul bonului"
+                                          Margin="0,14,0,0" />
+                                <TextBlock Style="{StaticResource Caption}" Margin="24,4,0,0" TextWrapping="Wrap"
+                                           Text="Cu el, programul observă un bon trecut de două ori, iar returul se poate căuta după număr. Fără el, casierul are un câmp mai puțin de completat." />
                             </StackPanel>
                         </Border>
 
@@ -456,45 +469,11 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Margin="0,12,0,24">
-                            <StackPanel>
-                                <TextBlock Text="Formatul codului de card" Style="{StaticResource H2}" />
-                                <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                           Text="Se aplică doar codurilor generate de acum înainte. Cardurile deja emise rămân neschimbate." />
-
-                                <Grid Margin="0,14,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="16" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="16" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="PREFIX" Style="{StaticResource FieldLabel}" />
-                                        <TextBox x:Name="CardPrefixBox" TextChanged="OnCardFormatChanged" />
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="NUMĂR DE CIFRE" Style="{StaticResource FieldLabel}" />
-                                        <TextBox x:Name="CardDigitsBox" TextChanged="OnCardFormatChanged" />
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="4">
-                                        <TextBlock Text="CUM VA ARĂTA" Style="{StaticResource FieldLabel}" />
-                                        <TextBlock x:Name="CardSampleText" Style="{StaticResource H3}"
-                                                   VerticalAlignment="Center" Margin="0,6,0,0" />
-                                    </StackPanel>
-                                </Grid>
-
-                                <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-                                    <Button Content="Salvează identitatea" MinWidth="180" Click="OnSaveBranding" />
-                                    <TextBlock x:Name="BrandingStatus" Style="{StaticResource Caption}"
-                                               VerticalAlignment="Center" Margin="16,0,0,0" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Orientation="Horizontal" Margin="0,18,0,24">
+                            <Button Content="Salvează culoarea" MinWidth="180" Click="OnSaveBranding" />
+                            <TextBlock x:Name="BrandingStatus" Style="{StaticResource Caption}"
+                                       VerticalAlignment="Center" Margin="16,0,0,0" />
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

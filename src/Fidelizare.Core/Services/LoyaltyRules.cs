@@ -32,6 +32,7 @@ public sealed class LoyaltyRules
     public const string KeyCardPrefix = "card.prefix";
     public const string KeyCardDigits = "card.digits";
     public const string KeyAccentColor = "brand.accent";
+    public const string KeyAskReceiptNumber = "pos.ask_receipt_number";
     public const string KeyStoreName = "store.name";
     public const string KeyProgramName = "store.program_name";
     public const string KeySchemaVersion = "system.schema_version";
@@ -91,14 +92,21 @@ public sealed class LoyaltyRules
 
     public string ProgramName { get; set; } = "Club Fidelitate";
 
-    /// <summary>Text pus în fața codurilor de card generate automat. Poate fi gol.</summary>
+    /// <summary>Text pus în fața codurilor interne de client generate automat. Poate fi gol.</summary>
     public string CardCodePrefix { get; set; } = string.Empty;
 
-    /// <summary>Câte cifre are partea numerică a codului de card.</summary>
+    /// <summary>Câte cifre are partea numerică a codului intern de client.</summary>
     public int CardCodeDigits { get; set; } = 6;
 
     /// <summary>Culoarea de accent a interfeței, în format #RRGGBB.</summary>
     public string AccentColorHex { get; set; } = "#3B5BDB";
+
+    /// <summary>
+    /// Dacă la casă se cere și numărul bonului fiscal. Implicit nu: returul se face
+    /// din lista bonurilor clientului. Magazinele care îl trec primesc în schimb
+    /// protecția împotriva aceluiași bon înregistrat de două ori.
+    /// </summary>
+    public bool AskReceiptNumber { get; set; }
 
     /// <summary>Data de la care se numără rulajul pentru nivel, raportat la momentul dat.</summary>
     public DateTime GetQualifyingPeriodStart(DateTime asOf) =>
@@ -128,6 +136,7 @@ public sealed class LoyaltyRules
         rules.CardCodePrefix = Str(all, KeyCardPrefix, rules.CardCodePrefix);
         rules.CardCodeDigits = Int(all, KeyCardDigits, rules.CardCodeDigits);
         rules.AccentColorHex = Str(all, KeyAccentColor, rules.AccentColorHex);
+        rules.AskReceiptNumber = Int(all, KeyAskReceiptNumber, 0) == 1;
         rules.StoreName = Str(all, KeyStoreName, rules.StoreName);
         rules.ProgramName = Str(all, KeyProgramName, rules.ProgramName);
 
@@ -153,6 +162,7 @@ public sealed class LoyaltyRules
         settings.Set(KeyCardPrefix, CardCodePrefix);
         settings.Set(KeyCardDigits, CardCodeDigits.ToString(CultureInfo.InvariantCulture));
         settings.Set(KeyAccentColor, AccentColorHex);
+        settings.Set(KeyAskReceiptNumber, AskReceiptNumber ? "1" : "0");
         settings.Set(KeyStoreName, StoreName);
         settings.Set(KeyProgramName, ProgramName);
     }
@@ -191,11 +201,11 @@ public sealed class LoyaltyRules
         if (string.IsNullOrWhiteSpace(ProgramName))
             errors.Add("Numele programului nu poate fi gol.");
         if (CardCodeDigits is < 3 or > 12)
-            errors.Add("Codul de card trebuie să aibă între 3 și 12 cifre.");
+            errors.Add("Codul de client trebuie să aibă între 3 și 12 cifre.");
         if (CardCodePrefix.Length > 8)
-            errors.Add("Prefixul codului de card poate avea cel mult 8 caractere.");
+            errors.Add("Prefixul codului de client poate avea cel mult 8 caractere.");
         if (CardCodePrefix.Any(c => !char.IsLetterOrDigit(c) && c != Convert.ToChar(45)))
-            errors.Add("Prefixul codului de card poate conține doar litere, cifre și liniuță.");
+            errors.Add("Prefixul codului de client poate conține doar litere, cifre și liniuță.");
         if (!IsValidHexColor(AccentColorHex))
             errors.Add("Culoarea de accent trebuie scrisă în forma #RRGGBB.");
 

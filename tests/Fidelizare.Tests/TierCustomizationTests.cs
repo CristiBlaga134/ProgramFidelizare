@@ -163,14 +163,16 @@ public class TierCustomizationTests
         var customer = env.Enroll();
         env.Buy(customer.Id, 500m);
 
-        // Sub prag: recompensa este blocată, cu motivul afișat la casă.
-        var blocat = env.Loyalty.GetRewardsFor(customer.Id, 200m).Single(r => r.Reward.Id == rewardId);
-        Assert.NotNull(blocat.Blocker);
-        Assert.Contains("VIP", blocat.Blocker);
+        // Sub prag: recompensa nu este propusă la casă, iar cerută direct, este refuzată.
+        Assert.DoesNotContain(env.Loyalty.GetRewardOffer(customer.Id).Available, r => r.Id == rewardId);
+
+        var refuzata = env.Loyalty.RedeemReward(
+            new RedeemRequest { CustomerId = customer.Id, RewardId = rewardId, BasketAmount = 200m }, env.Cashier);
+        Assert.False(refuzata.Success);
+        Assert.Contains("VIP", refuzata.Error!);
 
         // După ce rulajul trece pragul, aceeași recompensă devine disponibilă.
         env.Buy(customer.Id, 3000m);
-        var permis = env.Loyalty.GetRewardsFor(customer.Id, 200m).Single(r => r.Reward.Id == rewardId);
-        Assert.Null(permis.Blocker);
+        Assert.Contains(env.Loyalty.GetRewardOffer(customer.Id).Available, r => r.Id == rewardId);
     }
 }

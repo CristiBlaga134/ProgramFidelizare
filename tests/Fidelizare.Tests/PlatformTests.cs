@@ -6,7 +6,7 @@ namespace Fidelizare.Tests;
 
 /// <summary>
 /// Capabilitățile care fac programul configurabil de către magazin: baza de calcul
-/// a nivelului, campaniile promoționale, câmpurile proprii și formatul codului de card.
+/// a nivelului, campaniile promoționale, câmpurile proprii și codul intern al clientului.
 /// </summary>
 public class PlatformTests
 {
@@ -358,10 +358,10 @@ public class PlatformTests
         Assert.True(result.Success, result.Error);
     }
 
-    // ====================================================== Format cod de card
+    // ================================================= Codul intern al clientului
 
     [Fact]
-    public void Formatul_codului_de_card_este_configurabil()
+    public void Formatul_codului_intern_este_configurabil()
     {
         using var env = new TestEnvironment();
 
@@ -387,5 +387,24 @@ public class PlatformTests
         var alDoilea = env.Enroll("Doi", "Client", "0700000002").CardCode;
 
         Assert.Equal(int.Parse(primul) + 1, int.Parse(alDoilea));
+    }
+
+    [Fact]
+    public void Un_cod_importat_de_alta_lungime_nu_muta_numerotarea()
+    {
+        using var env = new TestEnvironment();
+        var primul = env.Enroll("Unu", "Client", "0700000001").CardCode;
+
+        foreach (var cod in new[] { "5941234567890", "42", "VIP-12" })
+        {
+            var importat = env.Loyalty.EnrollCustomer(
+                new Customer { LastName = "Importat", FirstName = cod, CardCode = cod }, env.Admin, grantWelcomeBonus: false);
+            Assert.True(importat.Success, importat.Error);
+        }
+
+        var urmatorul = env.Enroll("Doi", "Client", "0700000002").CardCode;
+
+        Assert.Equal("100000", primul);
+        Assert.Equal("100001", urmatorul);
     }
 }

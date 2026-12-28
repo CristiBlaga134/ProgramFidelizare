@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Fidelizare.App.Infrastructure;
 using Fidelizare.App.ViewModels;
 
@@ -13,28 +14,63 @@ namespace Fidelizare.App.Views;
 public partial class PosView : UserControl, IRefreshable
 {
     private readonly PosViewModel _model = new();
+    private readonly CustomFieldsEditor _requiredFields;
 
     public PosView()
     {
         InitializeComponent();
         DataContext = _model;
+        _requiredFields = new CustomFieldsEditor(RequiredFieldsPanel);
 
-        // Câmpul de căutare primește focalizarea la intrarea pe ecran, ca un card
-        // scanat să ajungă direct acolo fără să fie nevoie de mouse.
-        Loaded += (_, _) => SearchInput.Focus();
+        // Fișa completă, cu istoric și corecții, este treaba responsabilului.
+        FullRecordButton.Visibility = AppServices.Current.RequireUser.CanManagePoints
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        _model.StepChanged += (_, _) => OnStepChanged();
+
+        // Cursorul stă mereu unde urmează să se scrie, ca lucrul să meargă fără mouse.
+        Loaded += (_, _) => FocusStep();
     }
 
     public void Refresh()
     {
         _model.ReloadRules();
         _model.ReloadCustomer();
-        SearchInput.Focus();
+        FocusStep();
+    }
+
+    private void OnStepChanged()
+    {
+        if (_model.Step == PosStep.Enroll)
+        {
+            // La casă se cer doar câmpurile fără de care contul nu se poate salva.
+            _requiredFields.Build(AppServices.Current.Loyalty.GetCustomFields().Where(f => f.IsRequired).ToList());
+        }
+
+        FocusStep();
     }
 
     /// <summary>
-    /// Cititoarele de coduri de bare tastează conținutul cardului și trimit Enter.
-    /// Tratarea tastei aici face ca scanarea să caute clientul fără niciun clic.
+    /// Pune cursorul în primul câmp de completat. Amânat până după afișare: un câmp
+    /// dintr-un pas abia deschis nu poate primi cursorul mai devreme.
     /// </summary>
+    private void FocusStep() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+    {
+        var target = _model.Step switch
+        {
+            PosStep.Sale => GrossInput,
+            PosStep.Enroll when _model.NewLastName.Length == 0 => NewLastNameBox,
+            PosStep.Enroll when _model.NewFirstName.Length == 0 => NewFirstNameBox,
+            PosStep.Enroll => NewContactBox,
+            _ => SearchInput,
+        };
+
+        target.Focus();
+        target.SelectAll();
+    });
+
+    /// <summary>Enter după telefon sau e-mail caută clientul, fără niciun clic.</summary>
     private void OnSearchKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter)
@@ -42,10 +78,6 @@ public partial class PosView : UserControl, IRefreshable
 
         _model.Search();
         e.Handled = true;
-
-        // După o identificare reușită, cursorul trece direct pe suma bonului.
-        if (_model.HasCustomer)
-            GrossInput.Focus();
     }
 
     /// <summary>Enter în câmpurile bonului înregistrează vânzarea, ca la o casă de marcat.</summary>
@@ -60,27 +92,45 @@ public partial class PosView : UserControl, IRefreshable
         e.Handled = true;
     }
 
-    /// <summary>Clientul vine cu bonul: returul se caută după numărul lui, iar apoi clientul apare pe ecran.</summary>
-    private void OnReturn(object sender, RoutedEventArgs e)
+    private void OnEnrollKeyDown(object sender, KeyEventArgs e)
     {
-        var dialog = new ReturnWindow { Owner = Window.GetWindow(this) };
-
-        if (dialog.ShowDialog() != true || dialog.CustomerId is not { } customerId)
+        if (e.Key != Key.Enter)
             return;
 
-        _model.SelectCustomer(AppServices.Current.Loyalty.GetCustomer(customerId));
+        _model.Enroll(_requiredFields.Read(), allowSameEmail: false);
+        e.Handled = true;
+    }
+
+    private void OnEnroll(object sender, RoutedEventArgs e) =>
+        _model.Enroll(_requiredFields.Read(), allowSameEmail: false);
+
+    private void OnEnrollAnyway(object sender, RoutedEventArgs e) =>
+        _model.Enroll(_requiredFields.Read(), allowSameEmail: true);
+
+    /// <summary>Formularul complet, cu ce s-a scris deja: zi de naștere, observații, câmpurile magazinului.</summary>
+    private void OnMoreDetails(object sender, RoutedEventArgs e)
+    {
+        var dialog = new CustomerWindow(draft: _model.BuildNewCustomer(_requiredFields.Read()))
+        {
+            Owner = Window.GetWindow(this),
+        };
+
+        if (dialog.ShowDialog() == true && dialog.SavedCustomer is not null)
+            _model.ContinueWithNewCustomer(dialog.SavedCustomer);
+    }
+
+    private void OnReturn(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ReturnWindow(customer: _model.Summary?.Customer) { Owner = Window.GetWindow(this) };
+
+        if (dialog.ShowDialog() == true)
+            _model.ReloadCustomer();
+
+        FocusStep();
     }
 
     private void OnOpenStaffAccounts(object sender, RoutedEventArgs e) =>
         (Window.GetWindow(this) as MainWindow)?.ShowUserAccounts();
-
-    private void OnNewCustomer(object sender, RoutedEventArgs e)
-    {
-        var dialog = new CustomerWindow { Owner = Window.GetWindow(this) };
-
-        if (dialog.ShowDialog() == true && dialog.SavedCustomer is not null)
-            _model.SelectCustomer(dialog.SavedCustomer);
-    }
 
     private void OnOpenCustomer(object sender, RoutedEventArgs e)
     {
@@ -96,5 +146,6 @@ public partial class PosView : UserControl, IRefreshable
 
         // Fișa permite corecții de puncte și anulări, deci soldul poate fi diferit.
         _model.ReloadCustomer();
+        FocusStep();
     }
 }

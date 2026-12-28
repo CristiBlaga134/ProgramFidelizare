@@ -70,6 +70,7 @@ public partial class AdminView : UserControl, IRefreshable
         QualifyingBox.Text = rules.QualifyingPeriodMonths.ToString();
         TierBasisBox.SelectedIndex = (int)rules.TierBasis - 1;
         UpdateTierBasisHint();
+        AskReceiptCheck.IsChecked = rules.AskReceiptNumber;
         StoreNameBox.Text = rules.StoreName;
         ProgramNameBox.Text = rules.ProgramName;
 
@@ -108,6 +109,7 @@ public partial class AdminView : UserControl, IRefreshable
         rules.BirthdayWindowDays = birthdayWindow;
         rules.QualifyingPeriodMonths = qualifying;
         rules.TierBasis = (TierBasis)(TierBasisBox.SelectedIndex + 1);
+        rules.AskReceiptNumber = AskReceiptCheck.IsChecked == true;
         rules.StoreName = StoreNameBox.Text.Trim();
         rules.ProgramName = ProgramNameBox.Text.Trim();
 

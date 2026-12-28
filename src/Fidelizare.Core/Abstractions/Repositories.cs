@@ -5,7 +5,7 @@ namespace Fidelizare.Core.Abstractions;
 /// <summary>Criterii pentru lista de clienți din interfață.</summary>
 public sealed class CustomerQuery
 {
-    /// <summary>Text căutat în nume, telefon, e-mail sau cod de card.</summary>
+    /// <summary>Text căutat în nume, telefon, e-mail sau cod intern.</summary>
     public string? SearchText { get; init; }
 
     public bool IncludeInactive { get; init; }
@@ -32,13 +32,16 @@ public interface ICustomerRepository
 
     void Update(Customer customer);
 
-    /// <summary>Verifică unicitatea codului de card, ignorând clientul indicat.</summary>
+    /// <summary>Verifică unicitatea codului intern, ignorând clientul indicat.</summary>
     bool CardCodeExists(string cardCode, int? exceptCustomerId = null);
 
     bool PhoneExists(string normalizedPhone, int? exceptCustomerId = null);
 
-    /// <summary>Cel mai mare cod numeric de card existent, pentru generarea următorului.</summary>
-    long GetMaxNumericCardCode();
+    /// <summary>
+    /// Cel mai mare cod numeric cu exact atâtea cifre, pentru generarea următorului.
+    /// Codurile de altă lungime vin din import și nu fac parte din serie.
+    /// </summary>
+    long GetMaxNumericCardCode(int digits);
 
     /// <summary>Clienții care își serbează ziua de naștere în intervalul dat, indiferent de an.</summary>
     IReadOnlyList<Customer> GetBirthdaysBetween(DateTime fromInclusive, DateTime toInclusive);

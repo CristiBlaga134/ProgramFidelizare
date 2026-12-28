@@ -125,106 +125,75 @@ din **Administrare → Utilizatori → Codul meu de recuperare**; cel vechi înc
 
 ## 3. Ecranul Casă — activitatea de zi cu zi
 
-Este ecranul pe care îl veți folosi aproape tot timpul. Se lucrează de sus în
-jos, în ordinea în care se întâmplă lucrurile la tejghea.
+Este ecranul pe care îl veți folosi aproape tot timpul. Urmează conversația cu
+clientul, câte o întrebare pe rând.
 
-### Pasul 1 — găsirea clientului
+### „Aveți cont la noi?”
 
-În câmpul mare de sus puteți:
+**Da.** Clientul vă spune telefonul sau e-mailul, iar dumneavoastră apăsați Enter:
 
-- **scana cardul** — cititorul tastează codul și apasă singur Enter, deci
-  clientul apare fără să atingeți nimic;
-- **tasta numărul de telefon** — merge și cu spații: `0722 123 456` și
-  `0722123456` sunt același număr;
-- **căuta după nume** — diacriticele nu contează. Căutarea după `taranu
-  gheorghita` găsește clientul `Țăranu Gheorghiță`.
+- **telefonul** — merge și cu spații: `0722 123 456` și `0722123456` sunt același
+  număr;
+- **e-mailul** — literele mari sau mici nu contează;
+- **numele**, dacă nu și le amintește — diacriticele nu contează. `taranu gheorghita` găsește clientul
+  `Țăranu Gheorghiță`. Dacă sunt mai mulți, îl alegeți din listă.
 
-Dacă se potrivesc mai mulți clienți, apare o listă din care îl alegeți pe cel
-corect. Dacă nu se găsește nimeni, apăsați **Client nou**.
+**Nu**, sau programul nu l-a găsit: apăsați **Nu are cont. Facem unul acum**. Ce ați
+scris deja, de exemplu telefonul, rămâne completat. Vedeți secțiunea 4.
 
-### Pasul 2 — citirea fișei
+### „Vreți să folosiți punctele?”
 
-După identificare apare cartonașul clientului:
+Apar numele clientului, punctele lui și doar reducerile pe care le poate folosi.
+Este ales din start **Nu acum**, deci dacă nu vrea, treceți direct la bon.
 
-- **numele, cardul și datele de contact**;
-- **nivelul** — eticheta colorată din dreapta (Bronze, Silver, Gold);
-- **punctele disponibile**, cu echivalentul aproximativ în lei;
-- **bara de progres** — cât mai are de cheltuit până la nivelul următor;
-- **avertismentul portocaliu**, dacă are puncte care expiră în curând. Spuneți-i
-  clientului: sunt puncte pe care le pierde dacă nu le folosește;
-- **banda verde**, dacă își serbează zilele. Apăsați **Acordă bonusul** — se
-  poate acorda o singură dată pe an.
+Dacă vrea, apăsați pe reducerea aleasă. Vă puteți răzgândi oricând până la
+înregistrare: **punctele se scad abia odată cu bonul**. Dacă întrebarea nu apare,
+clientul nu are încă destule puncte, iar jos scrie câte îi mai trebuie.
 
-### Pasul 3 — înregistrarea vânzării
+### Bonul
 
-Completați **valoarea bonului**. Se acceptă atât virgula, cât și punctul:
-`199,90` și `199.90` înseamnă același lucru.
+1. Scrieți **totalul bonului**, înainte de reducerea din puncte. Merg și virgula, și
+   punctul: `199,90` și `199.90` înseamnă același lucru.
+2. Programul arată **cât se încasează** și câte puncte primește clientul.
+3. Dacă a ales o reducere, o bandă albastră vă amintește să o treceți **și pe casa de
+   marcat**, unde programul nu ajunge. Pentru un produs gratuit, banda spune ce să
+   predați.
+4. Apăsați **Înregistrează** sau Enter.
 
-- **Reducere** — dacă ați acordat o reducere comercială, treceți-o aici.
-  Punctele se calculează pe suma efectiv încasată.
-- **Număr bon** — opțional, dar util: leagă operațiunea de bonul fiscal și
-  împiedică înregistrarea aceleiași vânzări de două ori.
+Apare **„Gata. Maria are acum 155 de puncte.”**, iar ecranul așteaptă deja următorul
+client.
 
-Sub câmpuri vedeți, înainte de a apăsa ceva, **cât se încasează** și **câte
-puncte va primi clientul**, inclusiv bonusul de nivel.
+> Dacă magazinul a dat deja o reducere comercială, scrieți totalul de după ea.
+> Punctele se calculează pe suma efectiv încasată, deci reducerea din puncte nu
+> aduce puncte noi.
 
-Apăsați **Înregistrează vânzarea**, sau pur și simplu Enter. Mesajul verde
-confirmă câte puncte a primit și ce sold are acum.
+Câteva lucruri bune de știut:
 
-### Pasul 4 — acordarea unei recompense
-
-În coloana din dreapta este catalogul. Fiecare recompensă arată costul în puncte
-și beneficiul. Cele care nu pot fi folosite acum sunt gri, cu motivul scris
-dedesubt: „Mai sunt necesare 40 de puncte”, „Valoarea minimă a bonului este 150
-lei”, „Recompensa este rezervată nivelului Gold”.
-
-> **Completați întâi valoarea bonului.** Recompensele cu prag minim se activează
-> abia după ce programul știe cât costă coșul.
-
-După confirmare se întâmplă trei lucruri deodată:
-
-1. **Punctele se scad pe loc** din contul clientului.
-2. **Reducerea se scrie singură** în câmpul „Reducere”. Nu o retastați — a fost
-   deja trecută. O bandă albastră vă reamintește să o aplicați **și pe casa de
-   marcat**, unde programul nu ajunge.
-3. Apare butonul de anulare, despre care mai jos.
-
-Pentru un produs gratuit nu se completează nicio reducere: programul vă spune
-doar să predați produsul.
-
-Abia după aceea apăsați **Înregistrează vânzarea**. Punctele noi se calculează pe
-suma efectiv încasată, deci reducerea obținută din puncte nu produce puncte noi.
-
-> **Ordinea contează.** Acordați recompensa *înainte* de a înregistra vânzarea.
-> Invers, punctele s-ar calcula pe suma întreagă, iar reducerea nu ar mai avea
-> unde să se aplice.
-
-### Am acordat recompensa greșită
-
-Se întâmplă: lista are mai multe recompense, iar clicul alunecă. Imediat după
-acordare apare o bandă portocalie cu butonul **„Anulează «numele recompensei»”**.
-
-Apăsați-l și totul se întoarce: punctele revin la client, reducerea se scoate din
-bon. Nu trebuie chemat responsabilul.
-
-Butonul este disponibil **10 minute** (interval reglabil din Administrare →
-Reguli) și doar pentru recompensa acordată de dumneavoastră. Dispare în momentul
-în care înregistrați vânzarea — de acolo încolo bonul poartă deja reducerea, iar
-corectura înseamnă anularea vânzării, care este operațiune de responsabil.
+- **Clientul s-a răzgândit și pleacă.** Apăsați **Alt client**. Nu s-au scăzut puncte
+  și nu rămâne nimic pe ecran pentru cel de după el.
+- **Banda verde** apare în preajma zilei de naștere. **Dă punctele** acordă bonusul,
+  o singură dată pe an.
+- **Textul portocaliu** spune că expiră puncte în curând. Spuneți-i clientului.
+- **Un produs gratuit, fără cumpărături:** alegeți produsul, lăsați totalul gol și
+  apăsați **Dă doar produsul**.
+- **Ați înregistrat greșit?** De la înregistrare încolo, corectura o face
+  responsabilul, din fișa clientului. Dacă bonul avea o reducere din puncte, anulează
+  și cumpărarea, și recompensa.
 
 ---
 
 ### Clientul returnează produse
 
-Butonul **„Retur”**, sus pe ecranul Casă, lângă „Client nou”:
+Butonul **„Retur”**, sus în dreapta:
 
-1. Tastați sau scanați **numărul bonului** și apăsați Enter. Apar clientul, suma
-   bonului, punctele primite și ce s-a returnat deja din el.
-2. Introduceți **valoarea produselor returnate**, așa cum apare pe documentul de
+1. Căutați clientul după **telefon, e-mail sau nume**. Dacă era deja pe ecran, pasul
+   acesta se sare.
+2. Alegeți **bonul** din lista lui. Este ales din start cel mai nou.
+3. Introduceți **valoarea produselor returnate**, așa cum apare pe documentul de
    retur al casei de marcat. Dacă se returnează tot, apăsați **„Tot bonul”**.
    Sub sumă vedeți dinainte câte puncte se vor retrage.
-3. Scrieți **motivul** (ce s-a returnat, numărul documentului de retur) și apăsați
-   **„Înregistrează returul”**. Clientul apare apoi pe ecran, cu soldul nou.
+4. Scrieți **motivul** (ce s-a returnat, numărul documentului de retur) și apăsați
+   **„Înregistrează returul”**.
 
 Câteva lucruri bune de știut:
 
@@ -240,24 +209,31 @@ Câteva lucruri bune de știut:
 - Returul îl poate face **orice cont, inclusiv casierul**, ca un client să nu
   aștepte responsabilul. Numele celui care a făcut returul rămâne în istoricul
   clientului și în jurnalul de operațiuni.
-- Returul cere numărul bonului. Dacă vânzarea a fost trecută fără număr, returul
-  se face din fișa clientului (vezi mai jos).
+- Dacă magazinul trece numerele de bon (bifa din Administrare → Reguli), returul
+  se poate căuta și direct după numărul bonului.
 
 ---
 
 ## 4. Înscrierea unui client nou
 
-Apăsați **Client nou**. Obligatorii sunt doar numele și prenumele.
+Pe ecranul Casă, apăsați **Nu are cont. Facem unul acum**. Sunt trei câmpuri:
 
-- **Telefonul** este a doua cale de identificare la casă. Merită completat: dacă
-  clientul își uită cardul, îl găsiți după telefon.
-- **Data nașterii** este necesară pentru bonusul aniversar.
-- **Codul de card** se completează singur cu următorul număr liber. Îl puteți
-  scrie manual dacă folosiți carduri deja tipărite.
-- **Acordul pentru comunicări comerciale** se bifează doar dacă a fost exprimat
-  efectiv. Punctele și recompensele funcționează și fără el.
+- **Nume** și **Prenume**;
+- **Telefon sau e-mail** — unul singur ajunge, dar este obligatoriu: după el găsiți
+  clientul data viitoare.
 
-La înscriere, clientul primește imediat bonusul de bun venit.
+Bifați **Vrea să primească oferte** doar dacă a fost de acord. Punctele și
+reducerile funcționează și fără.
+
+Apăsați **Fă contul**. Clientul primește bonusul de bun venit și treceți direct la
+bonul lui.
+
+- **Există deja un cont cu telefonul sau e-mailul acesta.** Programul vă spune al cui
+  este. **Folosește contul acela** îl deschide. Același e-mail poate fi al altcuiva
+  din familie, deci puteți face și un cont nou; telefonul este unic.
+- **Mai multe detalii** deschide formularul complet: ziua de naștere (necesară pentru
+  bonusul aniversar), observații și câmpurile magazinului. Cele
+  obligatorii apar și în formularul scurt.
 
 ---
 
@@ -290,8 +266,8 @@ Ambele cereri se rezolvă din fișa clientului.
   marketing, câmpurile proprii, soldul, cumpărăturile, recompensele și istoricul
   punctelor. Fișierul se poate tipări sau trimite clientului.
 - **Anonimizează clientul** (doar administrator) — șterge definitiv numele,
-  telefonul, e-mailul, data nașterii, observațiile, câmpurile proprii și codul de
-  card, inclusiv din jurnalul de operațiuni. Punctele rămase se anulează.
+  telefonul, e-mailul, data nașterii, observațiile și câmpurile proprii,
+  inclusiv din jurnalul de operațiuni. Punctele rămase se anulează.
   Cumpărăturile rămân în rapoarte, dar fără nume, ca cifrele magazinului să nu se
   schimbe. Programul cere confirmare și un motiv, de exemplu „Cererea clientului
   din 26.10.2026”. Nu scrieți numele clientului în motiv: motivul rămâne în jurnal.
@@ -350,7 +326,7 @@ Tot ce ține de mecanica programului:
 | Valoarea minimă a bonului | Sub această sumă nu se acordă puncte. Zero = fără prag. |
 | Valoarea unui punct | Folosită pentru estimările afișate și pentru calculul sumei datorate. |
 | Prag minim de revendicare | Sub acest sold nu se poate revendica nimic. |
-| Casierul își poate anula recompensa (minute) | Cât timp după acordare casierul își corectează singur greșeala. Zero = orice anulare trece prin responsabil. |
+| Casierul trece și numărul bonului | Nebifat la început. Bifat, la casă apare încă un câmp, iar programul observă un bon trecut de două ori. |
 | Valabilitate (luni) | După câte luni expiră punctele. Zero oprește expirarea. |
 | Avertizare înainte de expirare | Cu câte zile înainte apare avertismentul la casă. |
 | Bonus la înscriere / de zi de naștere | Zero dezactivează bonusul. |
@@ -395,8 +371,8 @@ Exemple de folosit:
 - **marțea clienților** — o perioadă lungă, bifând doar „Marți”, multiplicator 2.
 
 Campania se adaugă **peste** bonusul de nivel: un client Gold cu ×1,5, într-o
-campanie ×2, primește de trei ori punctele de bază. La casă, casierul vede o
-bandă verde care anunță campania și punctele exacte, înainte de a încasa.
+campanie ×2, primește de trei ori punctele de bază. La casă, casierul vede numele
+campaniei și punctele exacte lângă suma de încasat.
 
 Dacă din greșeală suprapuneți două campanii, se aplică cea mai generoasă, nu
 amândouă. Este o plasă de siguranță: două campanii ×2 suprapuse ar fi însemnat
@@ -427,10 +403,6 @@ imediat, pe tot programul, fără repornire.
 
 **Logo** — apare în bara laterală și pe ecranul de autentificare. Imaginea se
 păstrează în baza de date, deci intră automat în copiile de siguranță.
-
-**Formatul codului de card** — prefix și număr de cifre. Dacă aveți deja carduri
-tipărite de forma `MAG-0001`, puneți prefixul `MAG-` și 4 cifre. Se aplică doar
-codurilor generate de acum înainte; cardurile deja emise rămân neschimbate.
 
 ### Sistem
 
@@ -483,8 +455,8 @@ calculator sau într-un program vechi — nu trebuie să îi introduceți manual
 
 1. Apăsați **Salvează fișierul model**. Obțineți un CSV cu antetul corect.
 2. Completați-l în Excel, păstrând prima linie neschimbată. Coloanele
-   recunoscute sunt: Nume, Prenume, Telefon, Email, DataNasterii, CodCard,
-   Puncte, Observatii — plus câmpurile proprii, după numele lor scurt.
+   recunoscute sunt: Nume, Prenume, Telefon, Email, DataNasterii, Puncte,
+   Observatii — plus câmpurile proprii, după numele lor scurt.
 3. Apăsați **Importă clienți din CSV** și alegeți fișierul.
 
 **Programul vă arată întâi ce s-ar întâmpla**, fără să scrie nimic: câți clienți
@@ -492,7 +464,7 @@ ar intra, câți ar fi ignorați și din ce motiv, ce coloane a recunoscut și p
 le ignoră. Abia după ce confirmați se scrie ceva.
 
 Rândurile problematice sunt raportate cu numărul liniei și sărite; restul intră
-normal. Telefoanele și codurile de card duplicate sunt detectate atât față de
+normal. Telefoanele duplicate sunt detectate atât față de
 clienții existenți, cât și în interiorul fișierului.
 
 > Clienții importați **nu** primesc bonusul de bun venit: ei existau deja înainte
@@ -504,6 +476,9 @@ clienții existenți, cât și în interiorul fișierului.
 Trei butoane, fiecare scriind un CSV: **Clienți** (cu nivel, puncte, rulaj și
 câmpurile proprii), **Cumpărături** și **Istoricul punctelor** — ultimele două pe
 ultimele 12 luni.
+
+Coloana `CodClient` este numărul intern al clientului: nu apare pe ecrane și nu
+trebuie comunicat nimănui. Servește doar la potrivirea celor trei fișiere între ele.
 
 Fișierele folosesc punct și virgulă ca separator, forma pe care Excel-ul cu
 setări românești o deschide corect fără nicio conversie.
@@ -541,24 +516,24 @@ trei niveluri, catalogul implicit de șase recompense și regulile implicite.
 Casierul și responsabilul cer una nouă administratorului. Administratorul apasă
 „Am uitat parola” în ecranul de autentificare și folosește codul de recuperare.
 
-**Clientul și-a uitat cardul.**
-Căutați-l după telefon sau după nume.
+**Clientul nu mai știe cu ce telefon sau e-mail s-a înscris.**
+Căutați-l după nume.
 
 **Am greșit suma pe un bon deja înregistrat.**
 Un responsabil anulează cumpărarea din fișa clientului, cu motiv, apoi o
 înregistrați corect.
 
 **Clientul a returnat un produs.**
-Nu anulați vânzarea: folosiți butonul „Retur” de pe ecranul Casă, cu numărul
-bonului și valoarea produsului returnat. Se retrag doar punctele aferente.
+Nu anulați vânzarea: folosiți butonul „Retur” de pe ecranul Casă, alegeți bonul și
+scrieți valoarea produsului returnat. Se retrag doar punctele aferente.
 
 **Clientul spune că avea mai multe puncte.**
 Deschideți fișa lui, fila „Istoricul punctelor”. Acolo scrie fiecare mișcare,
 inclusiv punctele expirate, cu data și motivul.
 
-**Un client are puncte, dar nicio recompensă nu se activează.**
-Verificați dacă ați completat valoarea bonului — recompensele cu prag minim au
-nevoie de ea. Verificați și pragul minim de revendicare din reguli.
+**Un client are puncte, dar programul nu îi propune nicio reducere.**
+Jos scrie câte puncte îi mai trebuie. Dacă nu scrie nimic, reducerile sunt oprite,
+expirate sau rezervate altui nivel: verificați-le în Administrare → Recompense.
 
 **Se poate folosi pe două calculatoare?**
 Da, dar necesită o configurare suplimentară. Vedeți secțiunea corespunzătoare

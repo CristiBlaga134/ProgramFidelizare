@@ -194,11 +194,11 @@ zilei; dacă lipsește (o memorie externă scoasă), copia principală rămâne 
 
 ### Căutarea fără diacritice
 
-`Customers` are o coloană `SearchKey` cu numele, telefonul, e-mailul și codul de
-card reunite, cu litere mici și fără diacritice.
+`Customers` are o coloană `SearchKey` cu numele, telefonul, e-mailul și codul
+intern reunite, cu litere mici și fără diacritice.
 
 La casă nimeni nu tastează diacritice. Fără această coloană, o căutare după
-`taranu` nu ar găsi `Țăranu`, iar clientul ar fi trimis să își caute cardul —
+`taranu` nu ar găsi `Țăranu`, iar clientul ar fi înscris a doua oară —
 ceea ce anulează rostul căutării rapide.
 
 ### Migrările
@@ -250,9 +250,17 @@ o referință statică se rezolvă o singură dată, la încărcarea ferestrei, 
 schimbarea nu se vedea decât după repornire. Cu referințe dinamice, înlocuirea
 resursei se propagă imediat în toate ecranele deschise.
 
-**Formatul codului de card** este prefix plus un număr de cifre. Numerotarea
-automată ignoră codurile care nu sunt formate exclusiv din cifre, deci un cod
-importat de forma `VIP-12` nu strică seria.
+**Codul intern al clientului** (`Customers.CardCode`) este un număr generat automat,
+unic și diferit de `Id`. Coloana poartă numele de pe vremea când programul lucra cu
+carduri; ideea a fost scoasă din interfață, fiindcă un casier care vede „Card 100000”
+caută un card care nu există. Codul mai apare doar în fișierele exportate, coloana
+`CodClient`, unde leagă clienții de cumpărăturile lor. La import se acceptă și vechiul
+antet `CodCard`. Coloana din baza de date nu a fost redenumită: ar fi cerut o migrare
+care nu aduce nimic magazinului.
+
+Numerotarea automată ține cont doar de codurile formate din cifre și de lungimea celor
+generate, deci un cod importat de forma `VIP-12` sau un cod de bare de 13 cifre nu
+mută seria.
 
 ## 4ante. Un singur nume pe cont
 
@@ -283,29 +291,36 @@ deschidere nu mai schimbă nimic.
 
 ## 4bis. Reducerea erorilor la casă
 
-Două decizii luate după ce am urmărit fluxul real al unei revendicări.
+Ecranul Casă urmează conversația cu clientul, nu structura datelor: „Aveți cont la
+noi?”, apoi „Vreți să folosiți punctele?” și bonul, sau clientul nou. Prima variantă
+arăta tot ce știa programul despre client, inclusiv recompensele pe care nu le putea
+folosi; oamenii de la casă l-au găsit prea complicat. Acum `PosViewModel` are trei
+pași (`PosStep`), iar pe ecran stă doar ce ține de întrebarea curentă.
 
-**Reducerea se completează singură.** Prima variantă doar afișa suma, iar casierul
-o retasta în câmpul bonului. Era locul cel mai probabil de greșeală din tot
-programul: o cifră lipsă însemna client încasat integral deși tocmai își plătise
-cu punctele, iar diferența s-ar fi văzut abia la casa de marcat, dacă cineva se
-uita. Acum suma se adaugă automat peste reducerea comercială deja trecută, iar o
-bandă reamintește că trebuie aplicată **și** pe casa de marcat — legătura cu
-aparatul fiscal rămâne manuală și nu poate fi ascunsă.
+**Recompensa se acordă în aceeași tranzacție cu vânzarea** (`PurchaseRequest.RewardId`).
+Înainte erau două operațiuni: punctele se scădeau la alegerea recompensei, iar
+reducerea rămânea scrisă în câmpul bonului. Între ele se putea întâmpla orice: clientul
+se răzgândea și rămânea fără puncte, iar reducerea lui ajungea la următorul client.
+Acum ori se înregistrează amândouă, ori niciuna. Punctele aduse de bon nu pot plăti
+reducerea de pe același bon.
 
-**Casierul își poate anula propria recompensă, într-un interval scurt.** Regula
-completă: responsabilul poate oricând; casierul doar recompensa acordată de el,
-doar în intervalul configurat (implicit 10 minute) și doar înainte de a
-înregistra vânzarea.
+**După vânzare ecranul se golește singur**, iar alegerea altui client pornește mereu de
+la zero. Așa, bonul următor nu poate ajunge la clientul de dinainte.
 
-Ultima condiție este cea care contează: după înregistrare, bonul poartă deja
-reducerea, iar restituirea punctelor ar lăsa o vânzare cu o reducere fără
-acoperire. De acolo încolo corectura trece prin anularea vânzării, care retrage
-și punctele acordate.
+**Telefonul sau e-mailul este obligatoriu la casă** (`EnrollAtCounter`), dar nu și la
+import (`EnrollCustomer`): listele vechi nu au mereu datele de contact. Telefonul este
+unic; e-mailul repetat doar se semnalează, fiindcă poate fi al familiei.
 
-Motivul anulării este scris automat de program. La casă, cu clientul în față, o
-casetă în care trebuie tastată o explicație ar face corectura mai costisitoare
-decât greșeala — iar cine și când a anulat rămâne oricum în jurnalul de audit.
+**Numărul bonului este opțional pe magazin** (`pos.ask_receipt_number`, implicit oprit).
+Fără el se pierde protecția împotriva aceluiași bon înregistrat de două ori, dar
+returul nu mai depinde de el: se alege din lista bonurilor clientului.
+
+Legătura cu casa de marcat rămâne manuală și nu poate fi ascunsă, deci ecranul
+amintește că reducerea trebuie trecută **și** acolo.
+
+`VoidRedemption` îi permite în continuare casierului să își anuleze propria recompensă
+în intervalul `SelfVoidMinutes`, dar ecranul de casă nu mai are un buton pentru asta,
+iar setarea este ascunsă din Reguli: alegerea se schimbă liber până la înregistrare.
 
 ## 4c. Schimbul de date
 
@@ -417,10 +432,10 @@ reguli și operațiunile pe conturi, cu autorul și valorile de dinainte și de 
 fișier text cu tot ce se păstrează despre el. Anonimizarea (art. 17) nu șterge
 clientul, fiindcă cumpărăturile lui fac parte din rapoarte și din istoricul altor
 calcule, ci îi șterge datele care îl identifică: nume, telefon, e-mail, data
-nașterii, observații, câmpuri proprii, cod de card. Numele, telefonul, e-mailul și
-codul de card se înlocuiesc și în detaliile jurnalului și în notele istoricului de
+nașterii, observații, câmpuri proprii, cod intern. Numele, telefonul, e-mailul și
+codul intern se înlocuiesc și în detaliile jurnalului și în notele istoricului de
 puncte, unde fuseseră scrise ca text. Punctele rămase se anulează. Telefonul și
-codul de card devin libere pentru un client nou. Copiile de siguranță vechi îl
+codul intern devin libere pentru un client nou. Copiile de siguranță vechi îl
 mai conțin până la ștergerea lor automată.
 
 **Ceasul jurnalului.** Toate scrierile în jurnal folosesc ceasul aplicației
@@ -504,7 +519,7 @@ greșeala s-ar vedea abia în raportul de la sfârșitul zilei.
 
 ## 7. Testarea
 
-154 de teste automate, concentrate acolo unde greșelile ar costa bani:
+182 de teste automate, concentrate acolo unde greșelile ar costa bani:
 
 - rotunjirea punctelor și aplicarea multiplicatorului de nivel;
 - încadrarea pe niveluri, la limitele pragurilor;
@@ -522,7 +537,9 @@ greșeala s-ar vedea abia în raportul de la sfârșitul zilei.
   coduri greșite;
 - fereastra aniversară, inclusiv trecerea peste 31 decembrie și 29 februarie în
   anii nebisecți;
-- căutarea cu diacritice;
+- căutarea cu diacritice și după e-mail;
+- fluxul de la casă: reducerea și vânzarea în aceeași tranzacție, ce i se propune
+  clientului, clientul nou și datele de contact deja folosite;
 - exactitatea sumelor după o mie de operațiuni.
 
 Fiecare test primește o bază de date proprie, într-un fișier temporar, și un ceas

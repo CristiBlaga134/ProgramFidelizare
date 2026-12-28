@@ -51,7 +51,7 @@
                         <TextBlock Text="TELEFON" Style="{StaticResource FieldLabel}" />
                         <TextBox x:Name="PhoneBox" />
                         <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
-                                   Text="A doua cale de identificare la casă." />
+                                   Text="Telefonul sau e-mailul trebuie completat." />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2">
@@ -64,19 +64,6 @@
 
                 <TextBlock Text="E-MAIL" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
                 <TextBox x:Name="EmailBox" />
-
-                <TextBlock Text="COD CARD" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Name="CardCodeBox" Grid.Column="0" />
-                    <Button Grid.Column="1" Content="Generează" Margin="8,0,0,0"
-                            Style="{StaticResource SecondaryButton}" Click="OnGenerateCard" />
-                </Grid>
-                <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
-                           Text="Lăsat gol, se completează automat cu următorul cod liber." />
 
                 <StackPanel x:Name="CustomFieldsPanel" Margin="0,4,0,0" />
 

@@ -5,16 +5,23 @@ public sealed class Customer
 {
     public int Id { get; set; }
 
-    /// <summary>Codul tipărit pe cardul de fidelitate. Unic, folosit la căutarea rapidă la casă.</summary>
+    /// <summary>
+    /// Codul intern al clientului, unic și generat automat. Nu apare pe ecrane, unde
+    /// ar fi luat drept altceva; leagă între ele fișierele exportate. Numele a rămas
+    /// de când programul lucra cu carduri, ca structura bazei să nu se schimbe.
+    /// </summary>
     public string CardCode { get; set; } = string.Empty;
 
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
 
-    /// <summary>Telefon normalizat (doar cifre). Unic dacă este completat; a doua cale de căutare la casă.</summary>
+    /// <summary>Telefon normalizat (doar cifre). Unic dacă este completat; prima cale de căutare la casă.</summary>
     public string? Phone { get; set; }
 
     public string? Email { get; set; }
+
+    /// <summary>După ce se recunoaște clientul în liste: telefonul sau, în lipsa lui, e-mailul.</summary>
+    public string? Contact => string.IsNullOrWhiteSpace(Phone) ? Email : Phone;
 
     /// <summary>Doar data, fără oră. Folosită pentru bonusul de zi de naștere.</summary>
     public DateTime? BirthDate { get; set; }

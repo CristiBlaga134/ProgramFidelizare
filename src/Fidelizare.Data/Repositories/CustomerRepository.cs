@@ -150,15 +150,18 @@ internal sealed class CustomerRepository : RepositoryBase, ICustomerRepository
         return ScalarInt(command) > 0;
     }
 
-    public long GetMaxNumericCardCode()
+    public long GetMaxNumericCardCode(int digits)
     {
-        // Se iau în calcul doar codurile formate exclusiv din cifre; un cod importat
-        // de forma „VIP-12” nu trebuie să influențeze numerotarea automată.
+        // Se iau în calcul doar codurile formate exclusiv din cifre și de lungimea
+        // celor generate: un cod importat de forma „VIP-12” sau un cod de bare de 13
+        // cifre nu trebuie să mute numerotarea automată.
         using var command = Command("""
             SELECT IFNULL(MAX(CAST(CardCode AS INTEGER)), 0)
             FROM Customers
-            WHERE CardCode GLOB '[0-9]*' AND CardCode NOT GLOB '*[^0-9]*';
+            WHERE LENGTH(CardCode) = @digits AND CardCode NOT GLOB '*[^0-9]*';
             """);
+
+        command.With("@digits", digits);
 
         return ScalarLong(command);
     }

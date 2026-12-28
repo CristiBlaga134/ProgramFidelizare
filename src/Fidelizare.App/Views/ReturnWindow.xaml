@@ -23,9 +23,10 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,18,0,0">
         <StackPanel>
 
-            <!-- Căutarea bonului, când returul pornește de la casă -->
+            <!-- Căutarea clientului sau a bonului, când returul pornește de la casă -->
             <StackPanel x:Name="ReceiptPanel">
-                <TextBlock Text="NUMĂRUL BONULUI" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                <TextBlock x:Name="SearchLabel" Text="TELEFON, E-MAIL SAU NUME" Style="{StaticResource FieldLabel}"
+                           Margin="0,0,0,4" />
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -33,9 +34,34 @@
                     </Grid.ColumnDefinitions>
 
                     <TextBox x:Name="ReceiptBox" Grid.Column="0" KeyDown="OnReceiptKeyDown" />
-                    <Button Grid.Column="1" Content="Caută bonul" Style="{StaticResource SecondaryButton}"
+                    <Button Grid.Column="1" Content="Caută" Style="{StaticResource SecondaryButton}"
                             Margin="10,0,0,0" Click="OnFindReceipt" />
                 </Grid>
+            </StackPanel>
+
+            <!-- Bonurile clientului, din care se alege cel cu produsele aduse înapoi -->
+            <StackPanel x:Name="PurchasesPanel" Visibility="Collapsed" Margin="0,14,0,0">
+                <TextBlock x:Name="PurchasesTitle" Style="{StaticResource H3}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                <Border BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6"
+                        Background="{StaticResource Surface}">
+                    <ListBox x:Name="PurchasesList" MaxHeight="190" SelectionChanged="OnPurchaseSelected">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="6,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding OccurredAt, StringFormat='dd.MM.yyyy HH:mm'}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding NetAmount, Converter={StaticResource Money}}"
+                                               FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="2" Text="{Binding StatusLabel}" Style="{StaticResource Muted}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
             </StackPanel>
 
             <!-- Bonul găsit -->

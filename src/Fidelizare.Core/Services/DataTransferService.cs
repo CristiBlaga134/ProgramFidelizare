@@ -53,7 +53,7 @@ public sealed class DataTransferService
         ("Telefon", ["telefon", "tel", "mobil"]),
         ("Email", ["email", "mail", "eposta"]),
         ("DataNasterii", ["datanasterii", "datanastere", "nastere", "zidenastere"]),
-        ("CodCard", ["codcard", "card", "cod"]),
+        ("CodClient", ["codclient", "codcard", "card", "cod"]),
         ("Puncte", ["puncte", "soldpuncte", "puncteinitiale"]),
         ("Observatii", ["observatii", "note", "mentiuni"]),
     ];
@@ -98,7 +98,7 @@ public sealed class DataTransferService
         // Telefoanele și codurile deja întâlnite în fișier, ca să prindem și
         // duplicatele din interiorul lui, nu doar pe cele față de baza de date.
         var seenPhones = new HashSet<string>(StringComparer.Ordinal);
-        var seenCards = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var row in file.Rows)
         {
@@ -112,7 +112,7 @@ public sealed class DataTransferService
             }
 
             var customer = parsed.Customer!;
-            var duplicate = FindDuplicate(uow, customer, seenPhones, seenCards);
+            var duplicate = FindDuplicate(uow, customer, seenPhones, seenCodes);
 
             if (duplicate is not null)
             {
@@ -124,7 +124,7 @@ public sealed class DataTransferService
             if (!string.IsNullOrEmpty(customer.Phone))
                 seenPhones.Add(customer.Phone);
             if (!string.IsNullOrWhiteSpace(customer.CardCode))
-                seenCards.Add(customer.CardCode);
+                seenCodes.Add(customer.CardCode);
 
             willCreate++;
         }
@@ -250,12 +250,14 @@ public sealed class DataTransferService
             using var uow = _factory.Create();
             var fields = uow.CustomFields.GetDefinitions();
 
-            var headers = KnownColumns.Select(c => c.Canonical).Concat(fields.Select(f => f.Key)).ToList();
+            // Codul de client se generează singur; în model ar fi doar o coloană de explicat.
+            var headers = KnownColumns.Select(c => c.Canonical).Where(c => c != "CodClient")
+                .Concat(fields.Select(f => f.Key)).ToList();
 
             var example = new List<string?>
             {
                 "Popescu", "Ioana", "0722123456", "ioana.popescu@exemplu.ro",
-                "15.06.1990", string.Empty, "0", "Client preluat din vechiul registru",
+                "15.06.1990", "0", "Client preluat din vechiul registru",
             };
 
             example.AddRange(fields.Select(f => f.Kind == CustomFieldKind.Choice
@@ -304,7 +306,7 @@ public sealed class DataTransferService
             Line("Telefon", customer.Phone);
             Line("E-mail", customer.Email);
             Line("Data nașterii", CsvFile.Date(customer.BirthDate));
-            Line("Cod card", customer.CardCode);
+            Line("Cod client", customer.CardCode);
             Line("Înscris pe", CsvFile.DateTimeText(customer.EnrolledAt));
             Line("Cont activ", customer.IsActive ? "da" : "nu");
             Line("Observații", customer.Notes);
@@ -378,7 +380,7 @@ public sealed class DataTransferService
 
             var headers = new List<string>
             {
-                "CodCard", "Nume", "Prenume", "Telefon", "Email", "DataNasterii",
+                "CodClient", "Nume", "Prenume", "Telefon", "Email", "DataNasterii",
                 "Inscris", "Activ", "AcordMarketing", "Nivel", "Puncte",
                 $"Calificare ({rules.QualifyingUnit()})", "TotalCheltuit", "NumarCumparari",
                 "UltimaCumparare", "Observatii",
@@ -442,7 +444,7 @@ public sealed class DataTransferService
 
             var headers = new[]
             {
-                "Data", "Bon", "CodCard", "Client", "Valoare", "Reducere", "Incasat", "Returnat",
+                "Data", "Bon", "CodClient", "Client", "Valoare", "Reducere", "Incasat", "Returnat",
                 "Puncte", "PuncteRetrase", "Nivel", "Multiplicator", "Campanie", "Operator", "Anulata", "MotivAnulare",
             };
 
@@ -490,7 +492,7 @@ public sealed class DataTransferService
 
             var headers = new[]
             {
-                "Data", "CodCard", "Client", "Operatiune", "Puncte", "SoldDupa", "Detalii", "Operator",
+                "Data", "CodClient", "Client", "Operatiune", "Puncte", "SoldDupa", "Detalii", "Operator",
             };
 
             var rows = new List<IReadOnlyList<string?>>();
@@ -569,7 +571,7 @@ public sealed class DataTransferService
             FirstName = firstName.Trim(),
             Phone = LoyaltyService.NormalizePhone(Value(row, "Telefon")),
             Email = Value(row, "Email"),
-            CardCode = Value(row, "CodCard"),
+            CardCode = Value(row, "CodClient"),
             Notes = Value(row, "Observatii"),
             BirthDate = birthDate,
             EnrolledAt = _clock.Now,
@@ -597,7 +599,7 @@ public sealed class DataTransferService
 
     /// <summary>Motivul pentru care un client din fișier nu poate fi creat, sau null.</summary>
     private static string? FindDuplicate(
-        IUnitOfWork uow, Customer customer, HashSet<string> seenPhones, HashSet<string> seenCards)
+        IUnitOfWork uow, Customer customer, HashSet<string> seenPhones, HashSet<string> seenCodes)
     {
         if (!string.IsNullOrEmpty(customer.Phone))
         {
@@ -610,11 +612,11 @@ public sealed class DataTransferService
 
         if (!string.IsNullOrWhiteSpace(customer.CardCode))
         {
-            if (seenCards.Contains(customer.CardCode))
-                return $"Codul de card {customer.CardCode} apare de mai multe ori în fișier.";
+            if (seenCodes.Contains(customer.CardCode))
+                return $"Codul de client {customer.CardCode} apare de mai multe ori în fișier.";
 
             if (uow.Customers.CardCodeExists(customer.CardCode))
-                return $"Codul de card {customer.CardCode} este deja folosit.";
+                return $"Codul de client {customer.CardCode} este deja folosit.";
         }
 
         return null;

@@ -15,6 +15,12 @@ public sealed class PurchaseRequest
     /// <summary>Reducerea comercială aplicată, în lei. Reducerile din puncte se adaugă separat.</summary>
     public decimal DiscountAmount { get; init; }
 
+    /// <summary>
+    /// Recompensa folosită la acest bon. Se acordă în aceeași tranzacție cu vânzarea:
+    /// ori se întâmplă amândouă, ori niciuna, deci nu rămân puncte scăzute fără bon.
+    /// </summary>
+    public int? RewardId { get; init; }
+
     public string? ReceiptNumber { get; init; }
 
     /// <summary>Momentul vânzării. Null înseamnă acum.</summary>
@@ -30,7 +36,28 @@ public sealed class PurchaseOutcome
 
     /// <summary>Completat dacă vânzarea a dus clientul pe un nivel superior.</summary>
     public Tier? PromotedToTier { get; init; }
+
+    /// <summary>Recompensa folosită la acest bon, dacă a fost aleasă una.</summary>
+    public Redemption? Redemption { get; init; }
 }
+
+/// <summary>Ce i se poate propune clientului la casă: ce are voie să folosească și cât mai are până la următoarea.</summary>
+public sealed class RewardOffer
+{
+    /// <summary>
+    /// Recompensele pentru care clientul are puncte și nivel. Cele cu bon minim sunt
+    /// incluse: la momentul întrebării, bonul nu a fost încă tastat.
+    /// </summary>
+    public IReadOnlyList<Reward> Available { get; init; } = [];
+
+    /// <summary>Cea mai apropiată recompensă pentru care nu îi ajung punctele.</summary>
+    public Reward? Next { get; init; }
+
+    public int PointsToNext { get; init; }
+}
+
+/// <summary>Un client deja înscris cu același telefon sau e-mail.</summary>
+public sealed record ExistingCustomer(Customer Customer, bool SamePhone);
 
 /// <summary>Datele necesare pentru a acorda o recompensă.</summary>
 public sealed class RedeemRequest
@@ -126,10 +153,10 @@ public sealed class LoyaltyService
     }
 
     /// <summary>
-    /// Caută clientul după codul de card sau după telefon. Este drumul rapid de la
-    /// casă: se scanează cardul sau se tastează telefonul, fără a deschide o listă.
+    /// Caută clientul după telefon sau e-mail, scrise complet. Este drumul rapid de la
+    /// casă, fără a deschide o listă. Merge și codul intern, din fișierele exportate.
     /// </summary>
-    public Customer? FindByCardOrPhone(string text)
+    public Customer? FindExact(string text)
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;
@@ -138,18 +165,60 @@ public sealed class LoyaltyService
 
         using var uow = _factory.Create();
 
-        var byCard = uow.Customers.GetByCardCode(text);
-        if (byCard is not null)
-            return byCard;
+        var byCode = uow.Customers.GetByCardCode(text);
+        if (byCode is not null)
+            return byCode;
+
+        if (text.Contains('@'))
+        {
+            // Același e-mail poate fi al mai multor clienți. Atunci alege casierul din listă.
+            var sameEmail = FindByEmail(uow, text);
+            return sameEmail.Count == 1 ? sameEmail[0] : null;
+        }
 
         var phone = NormalizePhone(text);
         return phone.Length >= 6 ? uow.Customers.GetByPhone(phone) : null;
+    }
+
+    private static List<Customer> FindByEmail(IUnitOfWork uow, string email) =>
+        uow.Customers.Search(new CustomerQuery { SearchText = email.Trim() })
+            .Where(c => string.Equals(c.Email, email.Trim(), StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    /// <summary>
+    /// Clientul care are deja acest telefon sau e-mail. Telefonul este unic, deci
+    /// oprește înscrierea; e-mailul poate fi al familiei, deci doar se semnalează.
+    /// </summary>
+    public ExistingCustomer? FindExisting(string? phone, string? email)
+    {
+        using var uow = _factory.Create();
+
+        if (NormalizePhoneOrNull(phone) is { } normalized && uow.Customers.GetByPhone(normalized) is { } samePhone)
+            return new ExistingCustomer(samePhone, SamePhone: true);
+
+        return !string.IsNullOrWhiteSpace(email) && FindByEmail(uow, email).FirstOrDefault() is { } sameEmail
+            ? new ExistingCustomer(sameEmail, SamePhone: false)
+            : null;
     }
 
     public CustomerSummary? GetSummary(int customerId)
     {
         using var uow = _factory.Create();
         return BuildSummary(uow, customerId);
+    }
+
+    /// <summary>
+    /// Înscrierea unui client venit la casă. Telefonul sau e-mailul este obligatoriu:
+    /// fără el, clientul se mai găsește data viitoare doar după nume.
+    /// Importul și datele demonstrative folosesc direct <see cref="EnrollCustomer"/>,
+    /// fiindcă listele vechi nu au mereu datele de contact.
+    /// </summary>
+    public OperationResult<Customer> EnrollAtCounter(Customer customer, AppUser actor)
+    {
+        if (string.IsNullOrWhiteSpace(customer.Phone) && string.IsNullOrWhiteSpace(customer.Email))
+            return OperationResult<Customer>.Fail("Completează telefonul sau e-mailul clientului.");
+
+        return EnrollCustomer(customer, actor);
     }
 
     /// <param name="grantWelcomeBonus">
@@ -180,7 +249,7 @@ public sealed class LoyaltyService
             customer.ConsentAt = now;
 
         if (uow.Customers.CardCodeExists(customer.CardCode))
-            return OperationResult<Customer>.Fail($"Codul de card {customer.CardCode} este deja folosit.");
+            return OperationResult<Customer>.Fail($"Codul de client {customer.CardCode} este deja folosit.");
 
         if (customer.Phone is not null && uow.Customers.PhoneExists(customer.Phone))
             return OperationResult<Customer>.Fail("Există deja un client înscris cu acest număr de telefon.");
@@ -207,7 +276,7 @@ public sealed class LoyaltyService
         }
 
         WriteAudit(uow, actor, "CustomerEnrolled", "Customer", customer.Id,
-            $"{customer.FullName}, card {customer.CardCode}");
+            customer.FullName);
 
         uow.Commit();
         return OperationResult<Customer>.Ok(customer);
@@ -230,7 +299,7 @@ public sealed class LoyaltyService
         customer.Email = string.IsNullOrWhiteSpace(customer.Email) ? null : customer.Email.Trim();
 
         if (uow.Customers.CardCodeExists(customer.CardCode, customer.Id))
-            return OperationResult.Fail($"Codul de card {customer.CardCode} este folosit de alt client.");
+            return OperationResult.Fail($"Codul de client {customer.CardCode} este folosit de alt client.");
 
         if (customer.Phone is not null && uow.Customers.PhoneExists(customer.Phone, customer.Id))
             return OperationResult.Fail("Numărul de telefon este folosit de alt client.");
@@ -258,7 +327,7 @@ public sealed class LoyaltyService
         return OperationResult.Ok();
     }
 
-    /// <summary>Clienții anonimizați primesc acest prefix în locul codului de card.</summary>
+    /// <summary>Clienții anonimizați primesc acest prefix în locul codului intern.</summary>
     public const string AnonymizedCardPrefix = "ANON-";
 
     /// <summary>
@@ -267,7 +336,7 @@ public sealed class LoyaltyService
     /// Clientul nu se șterge: cumpărăturile lui fac parte din rapoartele magazinului
     /// și din calculul punctelor altor perioade. Se șterg în schimb toate datele care
     /// îl identifică: numele, telefonul, e-mailul, data nașterii, observațiile,
-    /// câmpurile proprii și codul de card. Numele dispare și din jurnalul de
+    /// câmpurile proprii și codul intern. Numele dispare și din jurnalul de
     /// operațiuni și din notele istoricului de puncte, unde fusese scris ca text.
     /// Punctele rămase se anulează, fiindcă nu mai are cine să le folosească.
     ///
@@ -412,7 +481,27 @@ public sealed class LoyaltyService
 
         var tierBefore = ResolveTier(uow, customer.Id, rules, tiers, occurredAt);
 
-        var net = Math.Round(request.GrossAmount - request.DiscountAmount, 2, MidpointRounding.AwayFromZero);
+        var discountTotal = request.DiscountAmount;
+        Redemption? redemption = null;
+
+        if (request.RewardId is { } rewardId)
+        {
+            // Recompensa se socotește înaintea vânzării: se plătește cu punctele pe
+            // care clientul le are deja, nu cu cele aduse de bonul acesta.
+            var redeemed = Redeem(
+                uow, customer, rewardId, request.GrossAmount - request.DiscountAmount, receipt, rules, tiers, actor);
+
+            if (redeemed.Failed)
+                return OperationResult<PurchaseOutcome>.Fail(redeemed.Error!);
+
+            redemption = redeemed.Value!;
+
+            // Produsul gratuit se predă separat; valoarea lui nu scade bonul.
+            if (redemption.Kind != RewardKind.FreeProduct)
+                discountTotal += redemption.DiscountValue;
+        }
+
+        var net = Math.Round(request.GrossAmount - discountTotal, 2, MidpointRounding.AwayFromZero);
 
         // Dacă mai multe campanii se suprapun, se aplică cea mai generoasă. Produsul
         // lor ar duce la multiplicatori pe care nimeni nu i-a intenționat.
@@ -430,7 +519,7 @@ public sealed class LoyaltyService
             CustomerId = customer.Id,
             ReceiptNumber = receipt,
             GrossAmount = Math.Round(request.GrossAmount, 2, MidpointRounding.AwayFromZero),
-            DiscountAmount = Math.Round(request.DiscountAmount, 2, MidpointRounding.AwayFromZero),
+            DiscountAmount = Math.Round(discountTotal, 2, MidpointRounding.AwayFromZero),
             NetAmount = net,
             PointsEarned = points,
             TierAtPurchase = tierBefore.Name,
@@ -473,6 +562,7 @@ public sealed class LoyaltyService
             Summary = summary,
             PointsEarned = points,
             PromotedToTier = promoted,
+            Redemption = redemption,
         });
     }
 
@@ -542,6 +632,15 @@ public sealed class LoyaltyService
 
         using var uow = _factory.Create();
         return uow.Purchases.GetByReceiptNumber(receiptNumber.Trim());
+    }
+
+    /// <summary>Ultimele bonuri ale clientului din care se mai poate returna ceva, cel mai nou primul.</summary>
+    public IReadOnlyList<Purchase> GetReturnablePurchases(int customerId, int take = 30)
+    {
+        using var uow = _factory.Create();
+        return uow.Purchases.GetForCustomer(customerId, take)
+            .Where(p => !p.IsVoided && p.RemainingAmount > 0)
+            .ToList();
     }
 
     public IReadOnlyList<PurchaseReturn> GetReturns(int purchaseId)
@@ -643,25 +742,44 @@ public sealed class LoyaltyService
 
     // ------------------------------------------------------------ Recompense
 
-    /// <summary>Recompensele pe care clientul le poate obține acum, cu motivul blocării unde e cazul.</summary>
-    public IReadOnlyList<(Reward Reward, string? Blocker)> GetRewardsFor(int customerId, decimal basketAmount)
+    /// <summary>
+    /// Recompensele care i se pot propune clientului acum, înainte de a ști valoarea
+    /// bonului, și cât mai are până la următoarea. Cele blocate din alte motive
+    /// (nivel, perioadă) nu apar deloc: casierul nu are ce face cu ele.
+    /// </summary>
+    public RewardOffer GetRewardOffer(int customerId)
     {
         using var uow = _factory.Create();
 
         var summary = BuildSummary(uow, customerId);
         if (summary is null)
-            return [];
+            return new RewardOffer();
 
         var rules = LoyaltyRules.Load(uow.Settings);
         var tiers = uow.Tiers.GetAll();
         var now = _clock.Now;
 
-        return uow.Rewards.GetAll()
-            .Where(r => r.IsActive)
+        bool Usable(Reward reward, int points) => PointsCalculator.GetRedemptionBlocker(
+            reward, points, decimal.MaxValue, summary.Tier, tiers, rules, now) is null;
+
+        var rewards = uow.Rewards.GetAll()
             .OrderBy(r => r.SortOrder).ThenBy(r => r.PointsCost)
-            .Select(r => (r, PointsCalculator.GetRedemptionBlocker(
-                r, summary.PointsBalance, basketAmount, summary.Tier, tiers, rules, now)))
             .ToList();
+
+        // Lipsesc doar punctele dacă, având oricâte, recompensa ar fi permisă.
+        var next = rewards
+            .Where(r => !Usable(r, summary.PointsBalance) && Usable(r, int.MaxValue))
+            .Select(r => (Reward: r,
+                Missing: Math.Max(r.PointsCost, rules.MinimumRedeemablePoints) - summary.PointsBalance))
+            .OrderBy(x => x.Missing)
+            .FirstOrDefault();
+
+        return new RewardOffer
+        {
+            Available = rewards.Where(r => Usable(r, summary.PointsBalance)).ToList(),
+            Next = next.Reward,
+            PointsToNext = next.Missing,
+        };
     }
 
     public OperationResult<RedemptionOutcome> RedeemReward(RedeemRequest request, AppUser actor)
@@ -675,12 +793,37 @@ public sealed class LoyaltyService
         if (!customer.IsActive)
             return OperationResult<RedemptionOutcome>.Fail("Clientul este dezactivat.");
 
-        var reward = uow.Rewards.GetById(request.RewardId);
-        if (reward is null)
-            return OperationResult<RedemptionOutcome>.Fail("Recompensa nu a fost găsită.");
+        var receipt = string.IsNullOrWhiteSpace(request.ReceiptNumber) ? null : request.ReceiptNumber.Trim();
 
-        var rules = LoyaltyRules.Load(uow.Settings);
-        var tiers = uow.Tiers.GetAll();
+        var redeemed = Redeem(uow, customer, request.RewardId, request.BasketAmount, receipt,
+            LoyaltyRules.Load(uow.Settings), uow.Tiers.GetAll(), actor);
+
+        if (redeemed.Failed)
+            return OperationResult<RedemptionOutcome>.Fail(redeemed.Error!);
+
+        var summary = BuildSummary(uow, customer.Id)!;
+        uow.Commit();
+
+        return OperationResult<RedemptionOutcome>.Ok(new RedemptionOutcome
+        {
+            Redemption = redeemed.Value!,
+            Summary = summary,
+            DiscountValue = redeemed.Value!.DiscountValue,
+        });
+    }
+
+    /// <summary>
+    /// Scade punctele și consemnează recompensa, în tranzacția apelantului. La eșec
+    /// apelantul nu confirmă tranzacția, deci nu rămâne nimic scris.
+    /// </summary>
+    private OperationResult<Redemption> Redeem(
+        IUnitOfWork uow, Customer customer, int rewardId, decimal basketAmount, string? receipt,
+        LoyaltyRules rules, IReadOnlyList<Tier> tiers, AppUser actor)
+    {
+        var reward = uow.Rewards.GetById(rewardId);
+        if (reward is null)
+            return OperationResult<Redemption>.Fail("Recompensa nu a fost găsită.");
+
         var now = _clock.Now;
 
         // Punctele expirate se scot din calcul înainte de a verifica soldul,
@@ -690,25 +833,23 @@ public sealed class LoyaltyService
         var summary = BuildSummary(uow, customer.Id)!;
 
         var blocker = PointsCalculator.GetRedemptionBlocker(
-            reward, summary.PointsBalance, request.BasketAmount, summary.Tier, tiers, rules, now);
+            reward, summary.PointsBalance, basketAmount, summary.Tier, tiers, rules, now);
 
         if (blocker is not null)
-            return OperationResult<RedemptionOutcome>.Fail(blocker);
+            return OperationResult<Redemption>.Fail(blocker);
 
-        var discount = PointsCalculator.CalculateRewardDiscount(reward, request.BasketAmount);
+        var discount = PointsCalculator.CalculateRewardDiscount(reward, basketAmount);
 
         if (reward.Kind != RewardKind.FreeProduct && discount <= 0)
-            return OperationResult<RedemptionOutcome>.Fail(
+            return OperationResult<Redemption>.Fail(
                 "Reducerea calculată este zero. Verifică valoarea coșului.");
 
         var consumed = ConsumeLots(uow, customer.Id, reward.PointsCost);
         var consumedTotal = consumed.Sum(c => c.Points);
 
         if (consumedTotal < reward.PointsCost)
-            return OperationResult<RedemptionOutcome>.Fail(
+            return OperationResult<Redemption>.Fail(
                 "Soldul de puncte s-a modificat între timp. Reîncearcă operațiunea.");
-
-        var receipt = string.IsNullOrWhiteSpace(request.ReceiptNumber) ? null : request.ReceiptNumber.Trim();
 
         var transactionId = uow.Points.InsertTransaction(new PointTransaction
         {
@@ -741,7 +882,7 @@ public sealed class LoyaltyService
             Kind = reward.Kind,
             PointsSpent = reward.PointsCost,
             DiscountValue = discount,
-            BasketAmount = request.BasketAmount > 0 ? request.BasketAmount : null,
+            BasketAmount = basketAmount > 0 ? basketAmount : null,
             ReceiptNumber = receipt,
             PointTransactionId = transactionId,
             OccurredAt = now,
@@ -754,15 +895,7 @@ public sealed class LoyaltyService
         WriteAudit(uow, actor, "RewardRedeemed", "Redemption", redemption.Id,
             $"Client {customer.FullName}, {reward.Name}, {reward.PointsCost} puncte, {discount:0.##} lei");
 
-        var finalSummary = BuildSummary(uow, customer.Id)!;
-        uow.Commit();
-
-        return OperationResult<RedemptionOutcome>.Ok(new RedemptionOutcome
-        {
-            Redemption = redemption,
-            Summary = finalSummary,
-            DiscountValue = discount,
-        });
+        return OperationResult<Redemption>.Ok(redemption);
     }
 
     /// <summary>
@@ -1041,12 +1174,6 @@ public sealed class LoyaltyService
     {
         using var uow = _factory.Create();
         return uow.Campaigns.GetAll();
-    }
-
-    public string GenerateCardCode()
-    {
-        using var uow = _factory.Create();
-        return NextCardCode(uow, LoyaltyRules.Load(uow.Settings));
     }
 
     // ---------------------------------------------------------------- Interne
@@ -1337,7 +1464,7 @@ public sealed class LoyaltyService
     }
 
     /// <summary>
-    /// Următorul cod de card liber, în formatul stabilit de magazin: un prefix
+    /// Următorul cod intern de client liber: un prefix
     /// opțional și un număr cu un anumit număr de cifre. Codurile rămân consecutive,
     /// ca să poată fi tipărite ca serie de coduri de bare.
     /// </summary>
@@ -1349,7 +1476,7 @@ public sealed class LoyaltyService
         // Prima valoare are toate cifrele ocupate: un cod de 6 cifre pornește de la
         // 100000, ca să nu existe coduri mai scurte decât restul.
         var floor = (long)Math.Pow(10, digits - 1);
-        var next = Math.Max(uow.Customers.GetMaxNumericCardCode() + 1, floor);
+        var next = Math.Max(uow.Customers.GetMaxNumericCardCode(digits) + 1, floor);
 
         var format = new string('0', digits);
         var code = prefix + next.ToString(format);
@@ -1434,6 +1561,7 @@ public sealed class LoyaltyService
         Compare("Bonus aniversare", before.BirthdayBonusPoints, after.BirthdayBonusPoints);
         Compare("Fereastră aniversare", before.BirthdayWindowDays, after.BirthdayWindowDays);
         Compare("Perioadă calificare", before.QualifyingPeriodMonths, after.QualifyingPeriodMonths);
+        Compare("Număr bon la casă", before.AskReceiptNumber ? "da" : "nu", after.AskReceiptNumber ? "da" : "nu");
         Compare("Nume magazin", before.StoreName, after.StoreName);
         Compare("Nume program", before.ProgramName, after.ProgramName);
 
@@ -1456,7 +1584,7 @@ public sealed class LoyaltyService
         Compare("Prenume", before.FirstName, after.FirstName);
         Compare("Telefon", before.Phone, after.Phone);
         Compare("E-mail", before.Email, after.Email);
-        Compare("Card", before.CardCode, after.CardCode);
+        Compare("Cod client", before.CardCode, after.CardCode);
         Compare("Data nașterii", before.BirthDate?.ToString("dd.MM.yyyy"), after.BirthDate?.ToString("dd.MM.yyyy"));
         Compare("Activ", before.IsActive, after.IsActive);
         Compare("Acord marketing", before.MarketingConsent, after.MarketingConsent);

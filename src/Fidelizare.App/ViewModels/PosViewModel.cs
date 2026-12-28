@@ -7,20 +7,17 @@ using Fidelizare.Core.Services;
 
 namespace Fidelizare.App.ViewModels;
 
-/// <summary>O recompensă împreună cu motivul pentru care nu poate fi acordată acum.</summary>
-public sealed class RewardOption
+/// <summary>Întrebarea la care s-a ajuns cu clientul din fața casei.</summary>
+public enum PosStep
 {
-    public required Reward Reward { get; init; }
+    /// <summary>„Aveți cont la noi?”</summary>
+    Identify,
 
-    /// <summary>Null dacă recompensa poate fi acordată.</summary>
-    public string? Blocker { get; init; }
+    /// <summary>„Vă facem unul acum.”</summary>
+    Enroll,
 
-    public bool CanRedeem => Blocker is null;
-
-    public string Name => Reward.Name;
-    public string PointsLabel => $"{Reward.PointsCost} puncte";
-    public string ValueLabel => Reward.ValueLabel;
-    public string? Description => Reward.Description;
+    /// <summary>„Vreți să folosiți punctele?” și bonul.</summary>
+    Sale,
 }
 
 /// <summary>Felul mesajului afișat după o operațiune, care îi dă și culoarea.</summary>
@@ -32,24 +29,61 @@ public enum StatusKind
     Error,
 }
 
+/// <summary>O variantă din care alege clientul: o recompensă sau „Nu acum”.</summary>
+public sealed class RewardChoice(Reward? reward) : ViewModelBase
+{
+    private bool _isSelected = reward is null;
+
+    /// <summary>Null pentru „Nu acum”.</summary>
+    public Reward? Reward { get; } = reward;
+
+    public string Title => Reward?.Name ?? "Nu acum";
+
+    public string? Detail => Reward is null
+        ? null
+        : PointsText.Of(Reward.PointsCost) +
+          (Reward.MinPurchaseAmount > 0 ? $", bon de cel puțin {Reward.MinPurchaseAmount:0.##} lei" : string.Empty);
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (SetProperty(ref _isSelected, value) && value)
+                Selected?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public event EventHandler? Selected;
+}
+
 /// <summary>
-/// Ecranul de casă. Ordinea în care sunt gândite lucrurile urmează ordinea de la
-/// tejghea: întâi se identifică clientul, apoi se trece bonul, apoi eventual se
-/// acordă o recompensă.
+/// Ecranul de casă. Urmează conversația cu clientul, câte o întrebare pe rând:
+/// are cont? dacă da, folosește punctele? cât e bonul? Dacă nu are, i se face unul și
+/// se continuă de acolo. După vânzare, ecranul revine singur la prima
+/// întrebare, ca bonul următor să nu ajungă la clientul de dinainte.
 /// </summary>
 public sealed class PosViewModel : ViewModelBase
 {
     private readonly LoyaltyService _loyalty;
     private readonly AppServices _services;
 
+    private PosStep _step = PosStep.Identify;
     private string _searchText = string.Empty;
+    private string _notFoundText = string.Empty;
     private CustomerSummary? _summary;
+    private RewardOffer _offer = new();
     private string _grossAmount = string.Empty;
-    private string _discountAmount = string.Empty;
     private string _receiptNumber = string.Empty;
-    private string _statusMessage = string.Empty;
+    private string _statusTitle = string.Empty;
+    private string _statusDetail = string.Empty;
     private StatusKind _statusKind = StatusKind.None;
-    private bool _searchPerformed;
+
+    private string _newLastName = string.Empty;
+    private string _newFirstName = string.Empty;
+    private string _newContact = string.Empty;
+    private bool _newConsent;
+    private ExistingCustomer? _existing;
 
     /// <summary>
     /// Campania care s-ar aplica bonului curent. Se recalculează la schimbarea
@@ -57,16 +91,6 @@ public sealed class PosViewModel : ViewModelBase
     /// zeci de ori, iar fiecare verificare înseamnă o interogare în baza de date.
     /// </summary>
     private Campaign? _campaign;
-
-    /// <summary>
-    /// Recompensa acordată ultima dată pentru bonul în lucru, cât timp mai poate
-    /// fi anulată. Se uită în momentul în care vânzarea este înregistrată: după
-    /// aceea, anularea ar lăsa pe bon o reducere fără acoperire în puncte.
-    /// </summary>
-    private Redemption? _lastRedemption;
-
-    /// <summary>Cât din reducerea curentă provine din puncte, nu din decizia comercială a casierului.</summary>
-    private decimal _pointsDiscount;
 
     /// <summary>
     /// Adevarat cat timp singurul cont din program este cel de administrator.
@@ -84,35 +108,259 @@ public sealed class PosViewModel : ViewModelBase
         RefreshAccountHint();
 
         SearchCommand = new RelayCommand(Search);
-        ClearCommand = new RelayCommand(Clear);
+        StartEnrollCommand = new RelayCommand(StartEnroll);
+        RestartCommand = new RelayCommand(Restart);
         SelectCustomerCommand = new RelayCommand(p => SelectCustomer(p as Customer));
-        RecordSaleCommand = new RelayCommand(RecordSale, () => Summary is not null);
-        RedeemCommand = new RelayCommand(p => Redeem(p as RewardOption));
+        UseExistingCommand = new RelayCommand(() => SelectCustomer(_existing?.Customer));
+        RecordSaleCommand = new RelayCommand(RecordSale, () => Summary is { Customer.IsActive: true });
         BirthdayBonusCommand = new RelayCommand(GrantBirthdayBonus, () => BirthdayBonusAvailable);
-        UndoRedemptionCommand = new RelayCommand(UndoRedemption, () => CanUndoRedemption);
     }
+
+    /// <summary>Anunță ecranul că s-a trecut la altă întrebare, ca să mute cursorul.</summary>
+    public event EventHandler? StepChanged;
 
     public LoyaltyRules Rules { get; private set; }
 
     public ObservableCollection<Customer> SearchResults { get; } = [];
 
-    public ObservableCollection<RewardOption> Rewards { get; } = [];
-
-    public ObservableCollection<PointTransaction> History { get; } = [];
+    public ObservableCollection<RewardChoice> RewardChoices { get; } = [];
 
     public ICommand SearchCommand { get; }
-    public ICommand ClearCommand { get; }
+    public ICommand StartEnrollCommand { get; }
+    public ICommand RestartCommand { get; }
     public ICommand SelectCustomerCommand { get; }
+    public ICommand UseExistingCommand { get; }
     public ICommand RecordSaleCommand { get; }
-    public ICommand RedeemCommand { get; }
     public ICommand BirthdayBonusCommand { get; }
-    public ICommand UndoRedemptionCommand { get; }
+
+    // ------------------------------------------------------------------ Pasul
+
+    public PosStep Step
+    {
+        get => _step;
+        private set
+        {
+            _step = value;
+            OnPropertyChanged(nameof(Step), nameof(IsIdentify), nameof(IsEnroll), nameof(IsSale));
+            StepChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool IsIdentify => Step == PosStep.Identify;
+    public bool IsEnroll => Step == PosStep.Enroll;
+    public bool IsSale => Step == PosStep.Sale;
+
+    public bool ShowSingleAccountHint => _onlyAdminAccount;
+
+    // ------------------------------------------------- 1. „Aveți cont la noi?”
 
     public string SearchText
     {
         get => _searchText;
         set => SetProperty(ref _searchText, value);
     }
+
+    /// <summary>Ce s-a căutat fără rezultat. Gol dacă nu e cazul.</summary>
+    public string NotFoundText
+    {
+        get => _notFoundText;
+        private set => SetProperty(ref _notFoundText, value);
+    }
+
+    public bool ShowResultList => SearchResults.Count > 1;
+
+    public void Search()
+    {
+        var text = SearchText.Trim();
+
+        // Un Enter în plus nu trebuie să șteargă mesajul despre vânzarea abia făcută.
+        if (text.Length == 0)
+            return;
+
+        SearchResults.Clear();
+        NotFoundText = string.Empty;
+        ClearStatus();
+
+        // Întâi identificarea exactă: telefon sau e-mail tastat complet.
+        if (_loyalty.FindExact(text) is { } exact)
+        {
+            SelectCustomer(exact);
+            return;
+        }
+
+        var matches = _loyalty.SearchCustomers(new CustomerQuery { SearchText = text, Take = 25 });
+
+        if (matches.Count == 1)
+        {
+            SelectCustomer(matches[0]);
+            return;
+        }
+
+        foreach (var match in matches)
+            SearchResults.Add(match);
+
+        if (matches.Count == 0)
+            NotFoundText = $"Nu am găsit „{text}”. Îi facem cont?";
+
+        OnPropertyChanged(nameof(ShowResultList));
+    }
+
+    /// <summary>Înapoi la prima întrebare, fără nimic rămas de la clientul de dinainte.</summary>
+    public void Restart()
+    {
+        ClearStatus();
+        ResetToIdentify();
+    }
+
+    private void ResetToIdentify()
+    {
+        Summary = null;
+        _offer = new RewardOffer();
+        SetExisting(null);
+
+        SearchText = string.Empty;
+        NotFoundText = string.Empty;
+        GrossAmount = string.Empty;
+        ReceiptNumber = string.Empty;
+        SearchResults.Clear();
+        RewardChoices.Clear();
+
+        OnPropertyChanged(nameof(ShowResultList));
+        Step = PosStep.Identify;
+    }
+
+    // ------------------------------------------------------- 2. Client nou
+
+    public string NewLastName
+    {
+        get => _newLastName;
+        set => SetProperty(ref _newLastName, value);
+    }
+
+    public string NewFirstName
+    {
+        get => _newFirstName;
+        set => SetProperty(ref _newFirstName, value);
+    }
+
+    /// <summary>Telefonul sau e-mailul, într-un singur câmp: programul le deosebește singur.</summary>
+    public string NewContact
+    {
+        get => _newContact;
+        set
+        {
+            if (SetProperty(ref _newContact, value))
+                SetExisting(null);
+        }
+    }
+
+    public bool NewConsent
+    {
+        get => _newConsent;
+        set => SetProperty(ref _newConsent, value);
+    }
+
+    public string WelcomeLabel => Rules.WelcomeBonusPoints > 0
+        ? $"La înscriere primește {PointsText.Of(Rules.WelcomeBonusPoints)}."
+        : string.Empty;
+
+    /// <summary>Avertismentul că telefonul sau e-mailul e deja al altui client.</summary>
+    public string ExistingText => _existing is null
+        ? string.Empty
+        : _existing.SamePhone
+            ? $"{_existing.Customer.FullName} are deja cont cu acest telefon."
+            : $"{_existing.Customer.FullName} are deja cont cu acest e-mail.";
+
+    /// <summary>E-mailul poate fi al familiei, deci contul nou rămâne posibil. Telefonul e unic.</summary>
+    public bool CanEnrollAnyway => _existing is { SamePhone: false };
+
+    private void StartEnroll()
+    {
+        var draft = CustomerDraft.FromSearch(SearchText);
+
+        ClearStatus();
+        NewLastName = draft.LastName;
+        NewFirstName = draft.FirstName;
+        NewContact = draft.Contact;
+        NewConsent = false;
+        SetExisting(null);
+
+        Step = PosStep.Enroll;
+    }
+
+    /// <summary>Datele scrise până acum, pentru formularul complet.</summary>
+    public Customer BuildNewCustomer(IReadOnlyDictionary<int, string?> customValues)
+    {
+        CustomerDraft.ParseContact(NewContact, out var phone, out var email);
+
+        var customer = new Customer
+        {
+            LastName = NewLastName.Trim(),
+            FirstName = NewFirstName.Trim(),
+            Phone = phone,
+            Email = email,
+            MarketingConsent = NewConsent,
+        };
+
+        foreach (var (fieldId, value) in customValues)
+            customer.CustomValues[fieldId] = value;
+
+        return customer;
+    }
+
+    /// <param name="customValues">Câmpurile obligatorii ale magazinului.</param>
+    /// <param name="allowSameEmail">Casierul a confirmat că e altă persoană cu același e-mail.</param>
+    public void Enroll(IReadOnlyDictionary<int, string?> customValues, bool allowSameEmail)
+    {
+        ClearStatus();
+        SetExisting(null);
+
+        if (string.IsNullOrWhiteSpace(NewLastName) || string.IsNullOrWhiteSpace(NewFirstName))
+        {
+            SetStatus(StatusKind.Error, "Completează numele și prenumele.");
+            return;
+        }
+
+        if (CustomerDraft.ParseContact(NewContact, out var phone, out var email) is { } contactError)
+        {
+            SetStatus(StatusKind.Error, contactError);
+            return;
+        }
+
+        if (_loyalty.FindExisting(phone, email) is { } existing && (existing.SamePhone || !allowSameEmail))
+        {
+            SetExisting(existing);
+            return;
+        }
+
+        var result = _loyalty.EnrollAtCounter(BuildNewCustomer(customValues), _services.RequireUser);
+
+        if (result.Failed)
+        {
+            SetStatus(StatusKind.Error, result.Error!);
+            return;
+        }
+
+        ContinueWithNewCustomer(result.Value!);
+    }
+
+    /// <summary>Clientul abia înscris continuă cu bonul lui.</summary>
+    public void ContinueWithNewCustomer(Customer customer)
+    {
+        SelectCustomer(customer);
+
+        SetStatus(StatusKind.Success, "Contul este gata.", PointsBalance > 0
+            ? $"{ShortName} are deja {PointsText.Of(PointsBalance)}."
+            : string.Empty);
+    }
+
+    private void SetExisting(ExistingCustomer? existing)
+    {
+        _existing = existing;
+        OnPropertyChanged(nameof(ExistingText), nameof(CanEnrollAnyway));
+    }
+
+    // ---------------------------------------------------- 3. Clientul și bonul
 
     public CustomerSummary? Summary
     {
@@ -123,167 +371,70 @@ public sealed class PosViewModel : ViewModelBase
                 return;
 
             OnPropertyChanged(
-                nameof(HasCustomer), nameof(CustomerName), nameof(CardLabel), nameof(TierName),
-                nameof(TierColor), nameof(PointsBalance), nameof(PointsValueLabel), nameof(ProgressLabel),
-                nameof(ProgressPercent), nameof(ExpiryWarning), nameof(HasExpiryWarning),
-                nameof(BirthdayBonusAvailable), nameof(ContactLabel), nameof(LastPurchaseLabel),
-                nameof(LifetimeLabel), nameof(TierBenefits));
+                nameof(CustomerName), nameof(CustomerDetails), nameof(PointsBalance), nameof(PointsCaption),
+                nameof(ExpiryWarning), nameof(BirthdayBonusAvailable), nameof(InactiveText));
         }
     }
 
-    public bool HasCustomer => Summary is not null;
-
-    /// <summary>Adevărat când s-a căutat ceva și nu s-a găsit nimic.</summary>
-    public bool ShowNoResults => _searchPerformed && SearchResults.Count == 0 && Summary is null;
-
-    public bool ShowResultList => SearchResults.Count > 1;
-
-    // ------------------------------------------------------- Fișa clientului
-
     public string CustomerName => Summary?.Customer.FullName ?? string.Empty;
 
-    public string CardLabel => Summary is null ? string.Empty : $"Card {Summary.Customer.CardCode}";
+    /// <summary>Prenumele, pentru mesajele pe care casierul le citește clientului.</summary>
+    private string ShortName => Summary?.Customer.FirstName is { Length: > 0 } first ? first : "Clientul";
 
-    public string ContactLabel
+    /// <summary>Atât cât să se verifice că e persoana potrivită.</summary>
+    public string CustomerDetails
     {
         get
         {
             if (Summary is null)
                 return string.Empty;
 
+            var customer = Summary.Customer;
             var parts = new List<string>();
-            if (!string.IsNullOrWhiteSpace(Summary.Customer.Phone))
-                parts.Add(FormatPhone(Summary.Customer.Phone));
-            if (!string.IsNullOrWhiteSpace(Summary.Customer.Email))
-                parts.Add(Summary.Customer.Email);
 
+            if (!string.IsNullOrWhiteSpace(customer.Phone))
+                parts.Add(FormatPhone(customer.Phone));
+
+            if (!string.IsNullOrWhiteSpace(customer.Email))
+                parts.Add(customer.Email);
+
+            parts.Add($"nivel {Summary.Tier.Name}");
             return string.Join("  ·  ", parts);
         }
     }
 
-    public string TierName => Summary?.Tier.Name ?? string.Empty;
-
-    public string TierColor => Summary?.Tier.ColorHex ?? "#6B7280";
-
-    public string? TierBenefits => Summary?.Tier.Benefits;
-
     public int PointsBalance => Summary?.PointsBalance ?? 0;
 
-    public string PointsValueLabel
+    /// <summary>Cuvântul de lângă numărul mare: „puncte” sau „de puncte”, după cum se spune.</summary>
+    public string PointsCaption => PointsText.Of(PointsBalance)[PointsBalance.ToString().Length..].Trim();
+
+    public string InactiveText => Summary is { Customer.IsActive: false }
+        ? "Contul acesta este dezactivat. Cheamă responsabilul."
+        : string.Empty;
+
+    public string ExpiryWarning => Summary switch
     {
-        get
-        {
-            if (Summary is null)
-                return string.Empty;
-
-            var value = PointsCalculator.EstimateValue(Summary.PointsBalance, Rules);
-            return $"echivalent aproximativ {value:N2} lei";
-        }
-    }
-
-    /// <summary>Textul de sub bara de progres către nivelul următor.</summary>
-    public string ProgressLabel
-    {
-        get
-        {
-            if (Summary is null)
-                return string.Empty;
-
-            if (Summary.NextTier is null)
-                return $"Nivel maxim atins. Rulaj în perioada de calificare: {Summary.QualifyingValue:N2} lei.";
-
-            return $"Încă {Summary.ValueToNextTier:N2} lei până la nivelul {Summary.NextTier.Name} " +
-                   $"(rulaj actual {Summary.QualifyingValue:N2} lei).";
-        }
-    }
-
-    /// <summary>Cât s-a parcurs din intervalul dintre nivelul curent și următorul, în procente.</summary>
-    public double ProgressPercent
-    {
-        get
-        {
-            if (Summary?.NextTier is null)
-                return 100d;
-
-            var start = Summary.Tier.Threshold;
-            var end = Summary.NextTier.Threshold;
-            var span = end - start;
-
-            if (span <= 0)
-                return 100d;
-
-            var done = (double)((Summary.QualifyingValue - start) / span) * 100d;
-            return Math.Clamp(done, 0d, 100d);
-        }
-    }
-
-    public bool ShowSingleAccountHint => _onlyAdminAccount;
-
-    public bool HasPointsDiscount => _pointsDiscount > 0m;
-
-    /// <summary>Reamintirea că reducerea trebuie trecută și pe casa de marcat.</summary>
-    public string PointsDiscountLabel =>
-        $"Reducere din puncte: {_pointsDiscount:N2} lei. Trece-o și pe casa de marcat înainte de încasare.";
-
-    /// <summary>
-    /// Adevărat cât timp casierul își mai poate anula singur recompensa: este a lui,
-    /// nu a expirat intervalul, iar vânzarea nu a fost încă înregistrată.
-    /// </summary>
-    public bool CanUndoRedemption
-    {
-        get
-        {
-            if (_lastRedemption is null)
-                return false;
-
-            if (_services.RequireUser.CanManagePoints)
-                return true;
-
-            var minutes = (_services.Clock.Now - _lastRedemption.OccurredAt).TotalMinutes;
-            return Rules.SelfVoidMinutes > 0 && minutes <= Rules.SelfVoidMinutes;
-        }
-    }
-
-    public string UndoRedemptionLabel =>
-        _lastRedemption is null ? string.Empty : $"Anulează „{_lastRedemption.RewardName}”";
-
-    public bool HasCampaign => _campaign is not null;
-
-    /// <summary>Textul benzii care anunță campania activă, afișat la casă.</summary>
-    public string CampaignLabel => _campaign is null
-        ? string.Empty
-        : $"Campanie activă: {_campaign.Name} — puncte ×{_campaign.Multiplier:0.##}" +
-          (_campaign.MinPurchaseAmount > 0 ? $", de la {_campaign.MinPurchaseAmount:N2} lei" : string.Empty);
-
-    public bool HasExpiryWarning => Summary is { PointsExpiringSoon: > 0 };
-
-    public string ExpiryWarning
-    {
-        get
-        {
-            if (Summary is null || Summary.PointsExpiringSoon <= 0)
-                return string.Empty;
-
-            var date = Summary.NextExpiryAt;
-            return date is null
-                ? $"{Summary.PointsExpiringSoon} puncte expiră în curând."
-                : $"{Summary.PointsExpiringSoon} puncte expiră pe {date:dd.MM.yyyy}. Merită folosite acum.";
-        }
-    }
+        { PointsExpiringSoon: > 0, NextExpiryAt: { } date } =>
+            $"{PointsText.Of(Summary.PointsExpiringSoon)} expiră pe {date:dd.MM.yyyy}. Merită folosite acum.",
+        { PointsExpiringSoon: > 0 } => $"{PointsText.Of(Summary.PointsExpiringSoon)} expiră în curând.",
+        _ => string.Empty,
+    };
 
     public bool BirthdayBonusAvailable =>
-        Summary is not null &&
+        Summary is { Customer.IsActive: true } &&
         PointsCalculator.IsBirthdayBonusDue(Summary.Customer, Rules, _services.Clock.Now);
 
-    public string LastPurchaseLabel => Summary?.LastPurchaseAt is { } date
-        ? $"Ultima cumpărare: {date:dd.MM.yyyy}"
-        : "Nicio cumpărare înregistrată";
+    public string BirthdayLabel => $"E perioada zilei de naștere: {PointsText.Of(Rules.BirthdayBonusPoints)} cadou.";
 
-    public string LifetimeLabel => Summary is null
+    /// <summary>Întrebarea despre puncte apare doar dacă există ce să folosească.</summary>
+    public bool HasRewards => RewardChoices.Count > 0;
+
+    /// <summary>Cât mai are până la următoarea recompensă, într-un singur rând.</summary>
+    public string NextRewardLabel => _offer.Next is null
         ? string.Empty
-        : $"{Summary.PurchaseCount} cumpărări · {Summary.LifetimeSpend:N2} lei de la înscriere";
+        : $"Mai are nevoie de {PointsText.Of(_offer.PointsToNext)} pentru „{_offer.Next.Name}”.";
 
-    // ---------------------------------------------------------- Bonul curent
+    private Reward? SelectedReward => RewardChoices.FirstOrDefault(c => c.IsSelected)?.Reward;
 
     public string GrossAmount
     {
@@ -291,30 +442,11 @@ public sealed class PosViewModel : ViewModelBase
         set
         {
             if (SetProperty(ref _grossAmount, value))
-            {
-                RefreshCampaign();
-                OnPropertyChanged(nameof(NetPreview), nameof(PointsPreview),
-                    nameof(CampaignLabel), nameof(HasCampaign));
-                // Unele recompense au prag minim de bon, deci disponibilitatea lor
-                // se schimbă pe măsură ce se tastează suma.
-                RefreshRewards();
-            }
+                RefreshPreview();
         }
     }
 
-    public string DiscountAmount
-    {
-        get => _discountAmount;
-        set
-        {
-            if (SetProperty(ref _discountAmount, value))
-            {
-                RefreshCampaign();
-                OnPropertyChanged(nameof(NetPreview), nameof(PointsPreview),
-                    nameof(CampaignLabel), nameof(HasCampaign));
-            }
-        }
-    }
+    public bool AskReceiptNumber => Rules.AskReceiptNumber;
 
     public string ReceiptNumber
     {
@@ -323,10 +455,30 @@ public sealed class PosViewModel : ViewModelBase
     }
 
     private decimal Gross => AmountParser.ParseOrZero(GrossAmount);
-    private decimal Discount => AmountParser.ParseOrZero(DiscountAmount);
-    private decimal Net => Math.Max(0m, Gross - Discount);
+
+    /// <summary>Bonul nu ajunge la minimul cerut de recompensa aleasă.</summary>
+    private bool BelowRewardMinimum => SelectedReward is { } reward && Gross > 0 && Gross < reward.MinPurchaseAmount;
+
+    private decimal RewardDiscount =>
+        SelectedReward is { Kind: not RewardKind.FreeProduct } reward && !BelowRewardMinimum
+            ? PointsCalculator.CalculateRewardDiscount(reward, Gross)
+            : 0m;
+
+    private decimal Net => Math.Max(0m, Gross - RewardDiscount);
 
     public string NetPreview => Gross <= 0 ? "—" : $"{Net:N2} lei";
+
+    /// <summary>Ce are de făcut casierul cu recompensa aleasă, înainte să înregistreze.</summary>
+    public string RewardReminder => SelectedReward switch
+    {
+        null => string.Empty,
+        { } reward when BelowRewardMinimum =>
+            $"„{reward.Name}” se poate folosi la un bon de cel puțin {reward.MinPurchaseAmount:0.##} lei.",
+        { Kind: RewardKind.FreeProduct } reward => $"Predă clientului: {reward.Name}.",
+        _ => RewardDiscount > 0
+            ? $"Trece reducerea de {RewardDiscount:N2} lei și pe casa de marcat."
+            : string.Empty,
+    };
 
     /// <summary>Câte puncte va primi clientul, calculat înainte de a apăsa butonul.</summary>
     public string PointsPreview
@@ -334,32 +486,31 @@ public sealed class PosViewModel : ViewModelBase
         get
         {
             if (Summary is null || Gross <= 0)
-                return "—";
+                return string.Empty;
 
-            var campaignMultiplier = _campaign?.Multiplier ?? 1m;
             var points = PointsCalculator.PointsForPurchase(
-                Net, Summary.Tier.EarnMultiplier * campaignMultiplier, Rules);
+                Net, Summary.Tier.EarnMultiplier * (_campaign?.Multiplier ?? 1m), Rules);
 
-            var reasons = new List<string>();
-
-            if (Summary.Tier.EarnMultiplier > 1m)
-                reasons.Add($"nivel {Summary.Tier.Name} ×{Summary.Tier.EarnMultiplier:0.##}");
-
-            if (_campaign is not null)
-                reasons.Add($"campanie ×{_campaign.Multiplier:0.##}");
-
-            return reasons.Count == 0
-                ? $"{points} puncte"
-                : $"{points} puncte (include {string.Join(" și ", reasons)})";
+            return $"Primește {PointsText.Of(points)}" + (_campaign is null ? "." : $", cu „{_campaign.Name}”.");
         }
     }
 
-    // ------------------------------------------------------------- Mesaje
+    public string RecordLabel => SelectedReward is { Kind: RewardKind.FreeProduct } && Gross <= 0
+        ? "Dă doar produsul"
+        : "Înregistrează";
 
-    public string StatusMessage
+    // ---------------------------------------------------------------- Mesaje
+
+    public string StatusTitle
     {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
+        get => _statusTitle;
+        private set => SetProperty(ref _statusTitle, value);
+    }
+
+    public string StatusDetail
+    {
+        get => _statusDetail;
+        private set => SetProperty(ref _statusDetail, value);
     }
 
     public StatusKind StatusKind
@@ -368,98 +519,40 @@ public sealed class PosViewModel : ViewModelBase
         private set => SetProperty(ref _statusKind, value);
     }
 
-    // ------------------------------------------------------------ Acțiuni
-
-    public void Search()
-    {
-        _searchPerformed = true;
-        SearchResults.Clear();
-        ClearStatus();
-
-        var text = SearchText.Trim();
-        if (text.Length == 0)
-        {
-            Summary = null;
-            NotifySearchState();
-            return;
-        }
-
-        // Întâi identificarea exactă: card scanat sau telefon tastat complet.
-        var exact = _loyalty.FindByCardOrPhone(text);
-        if (exact is not null)
-        {
-            SelectCustomer(exact);
-            SearchText = string.Empty;
-            NotifySearchState();
-            return;
-        }
-
-        var matches = _loyalty.SearchCustomers(new CustomerQuery { SearchText = text, Take = 25 });
-
-        foreach (var match in matches)
-            SearchResults.Add(match);
-
-        if (matches.Count == 1)
-        {
-            SelectCustomer(matches[0]);
-            SearchText = string.Empty;
-            SearchResults.Clear();
-        }
-        else if (matches.Count == 0)
-        {
-            Summary = null;
-        }
-
-        NotifySearchState();
-    }
+    // --------------------------------------------------------------- Acțiuni
 
     public void SelectCustomer(Customer? customer)
     {
-        if (customer is null)
+        if (customer is null || _loyalty.GetSummary(customer.Id) is not { } summary)
             return;
 
-        Summary = _loyalty.GetSummary(customer.Id);
-        SearchResults.Clear();
-        SearchText = string.Empty;
+        // Se pornește mereu de la zero: nicio sumă sau reducere de la alt client.
+        ResetToIdentify();
+        ClearStatus();
 
-        _lastRedemption = null;
-        _pointsDiscount = 0m;
+        Summary = summary;
+        RefreshOffer();
+        RefreshPreview();
 
-        RefreshCampaign();
-        RefreshRewards();
-        RefreshHistory();
-        NotifySearchState();
-        NotifyRedemptionState();
-        OnPropertyChanged(nameof(CampaignLabel), nameof(HasCampaign));
+        Step = PosStep.Sale;
     }
 
-    /// <summary>Reîncarcă fișa clientului curent, după o operațiune care i-a schimbat soldul.</summary>
+    /// <summary>Reîncarcă soldul și ce poate folosi clientul, păstrând ce s-a completat deja.</summary>
     public void ReloadCustomer()
     {
         if (Summary is null)
             return;
 
         Summary = _loyalty.GetSummary(Summary.Customer.Id);
-        RefreshRewards();
-        RefreshHistory();
-    }
 
-    public void Clear()
-    {
-        Summary = null;
-        SearchText = string.Empty;
-        GrossAmount = string.Empty;
-        DiscountAmount = string.Empty;
-        ReceiptNumber = string.Empty;
-        SearchResults.Clear();
-        Rewards.Clear();
-        History.Clear();
-        _lastRedemption = null;
-        _pointsDiscount = 0m;
-        _searchPerformed = false;
-        NotifyRedemptionState();
-        ClearStatus();
-        NotifySearchState();
+        if (Summary is null)
+        {
+            Restart();
+            return;
+        }
+
+        RefreshOffer();
+        RefreshPreview();
     }
 
     private void RecordSale()
@@ -467,9 +560,15 @@ public sealed class PosViewModel : ViewModelBase
         if (Summary is null)
             return;
 
+        ClearStatus();
+
         if (Gross <= 0)
         {
-            SetStatus("Completează valoarea bonului.", StatusKind.Error);
+            if (SelectedReward is { Kind: RewardKind.FreeProduct } gift)
+                GiveProductOnly(gift);
+            else
+                SetStatus(StatusKind.Error, "Scrie totalul bonului.");
+
             return;
         }
 
@@ -477,97 +576,60 @@ public sealed class PosViewModel : ViewModelBase
         {
             CustomerId = Summary.Customer.Id,
             GrossAmount = Gross,
-            DiscountAmount = Discount,
-            ReceiptNumber = ReceiptNumber,
+            RewardId = SelectedReward?.Id,
+            ReceiptNumber = AskReceiptNumber ? ReceiptNumber : null,
         }, _services.RequireUser);
 
         if (result.Failed)
         {
-            SetStatus(result.Error!, StatusKind.Error);
-            return;
-        }
-
-        var outcome = result.Value!;
-        Summary = outcome.Summary;
-
-        var message = outcome.PointsEarned > 0
-            ? $"Vânzare înregistrată. Clientul a primit {outcome.PointsEarned} puncte și are acum {outcome.Summary.PointsBalance}."
-            : $"Vânzare înregistrată. Bonul nu a generat puncte (prag minim {Rules.MinPurchaseForPoints:N2} lei).";
-
-        if (outcome.PromotedToTier is not null)
-            message += $" A avansat la nivelul {outcome.PromotedToTier.Name}.";
-
-        SetStatus(message, StatusKind.Success);
-
-        // Vânzarea este închisă: recompensa nu mai poate fi anulată de aici, fiindcă
-        // bonul înregistrat poartă deja reducerea. De acum, corectura trece prin
-        // anularea vânzării, care este operațiune de responsabil.
-        _lastRedemption = null;
-        _pointsDiscount = 0m;
-
-        GrossAmount = string.Empty;
-        DiscountAmount = string.Empty;
-        ReceiptNumber = string.Empty;
-
-        RefreshRewards();
-        RefreshHistory();
-        NotifyRedemptionState();
-    }
-
-    private void Redeem(RewardOption? option)
-    {
-        if (option is null || Summary is null)
-            return;
-
-        if (!option.CanRedeem)
-        {
-            SetStatus(option.Blocker!, StatusKind.Warning);
-            return;
-        }
-
-        var basket = Gross > 0 ? Net : 0m;
-
-        var confirmation =
-            $"Acorzi „{option.Reward.Name}” clientului {Summary.Customer.FullName}?\n\n" +
-            $"Se scad {option.Reward.PointsCost} puncte din cele {Summary.PointsBalance} disponibile.";
-
-        if (!Dialogs.Confirm(confirmation))
-            return;
-
-        var result = _loyalty.RedeemReward(new RedeemRequest
-        {
-            CustomerId = Summary.Customer.Id,
-            RewardId = option.Reward.Id,
-            BasketAmount = basket,
-            ReceiptNumber = ReceiptNumber,
-        }, _services.RequireUser);
-
-        if (result.Failed)
-        {
-            SetStatus(result.Error!, StatusKind.Error);
+            SetStatus(StatusKind.Error, result.Error!);
             ReloadCustomer();
             return;
         }
 
         var outcome = result.Value!;
-        Summary = outcome.Summary;
-        _lastRedemption = outcome.Redemption;
+        var details = new List<string> { $"De încasat: {outcome.Purchase.NetAmount:N2} lei." };
 
-        // Reducerea se scrie singură în câmpul bonului. Retastarea ei era locul cel
-        // mai probabil de greșeală: o cifră lipsă însemna client încasat integral
-        // deși tocmai își plătise cu punctele.
-        if (outcome.Redemption.Kind != RewardKind.FreeProduct && outcome.DiscountValue > 0m)
-            ApplyPointsDiscount(outcome.DiscountValue);
+        if (outcome.Redemption is { Kind: RewardKind.FreeProduct } product)
+            details.Add($"Predă clientului: {product.RewardName}.");
+        else if (outcome.Redemption is { } used)
+            details.Add($"Reducerea de {used.DiscountValue:N2} lei se trece și pe casa de marcat.");
 
-        var message = outcome.Redemption.Kind == RewardKind.FreeProduct
-            ? $"Recompensa „{outcome.Redemption.RewardName}” a fost acordată. Predă produsul clientului."
-            : $"Reducere de {outcome.DiscountValue:N2} lei, trecută în bon. Aplic-o și pe casa de marcat.";
+        if (outcome.PointsEarned == 0)
+            details.Add("Bonul este prea mic ca să aducă puncte.");
 
-        SetStatus($"{message} Sold rămas: {outcome.Summary.PointsBalance} puncte.", StatusKind.Success);
+        if (outcome.PromotedToTier is not null)
+            details.Add($"A trecut la nivelul {outcome.PromotedToTier.Name}.");
 
-        RefreshRewards();
-        RefreshHistory();
-        NotifyRedemptionState();
+        Finish(outcome.Summary, string.Join(" ", details));
+    }
+
+    /// <summary>Clientul își ia doar produsul gratuit, fără să cumpere nimic.</summary>
+    private void GiveProductOnly(Reward reward)
+    {
+        var result = _loyalty.RedeemReward(new RedeemRequest
+        {
+            CustomerId = Summary!.Customer.Id,
+            RewardId = reward.Id,
+        }, _services.RequireUser);
+
+        if (result.Failed)
+        {
+            SetStatus(StatusKind.Error, result.Error!);
+            ReloadCustomer();
+            return;
+        }
+
+        Finish(result.Value!.Summary, $"Predă clientului: {reward.Name}.");
+    }
+
+    /// <summary>Gata cu clientul acesta: mesajul rămâne, ecranul așteaptă următorul.</summary>
+    private void Finish(CustomerSummary summary, string details)
+    {
+        var title = $"Gata. {ShortName} are acum {PointsText.Of(summary.PointsBalance)}.";
+
+        ResetToIdentify();
+        SetStatus(StatusKind.Success, title, details);
     }
 
     private void GrantBirthdayBonus()
@@ -579,105 +641,59 @@ public sealed class PosViewModel : ViewModelBase
 
         if (result.Failed)
         {
-            SetStatus(result.Error!, StatusKind.Warning);
+            SetStatus(StatusKind.Warning, result.Error!);
             return;
         }
 
-        SetStatus($"Bonus de zi de naștere acordat: {result.Value} puncte.", StatusKind.Success);
+        SetStatus(StatusKind.Success, $"{ShortName} a primit {PointsText.Of(result.Value)} de ziua de naștere.");
         ReloadCustomer();
     }
 
-    /// <summary>Adaugă reducerea obținută din puncte peste cea deja trecută pe bon.</summary>
-    private void ApplyPointsDiscount(decimal amount)
+    // ---------------------------------------------------------- Reîmprospătare
+
+    /// <summary>Reia recompensele, păstrând alegerea clientului dacă mai este posibilă.</summary>
+    private void RefreshOffer()
     {
-        _pointsDiscount += amount;
-        DiscountAmount = AmountParser.Format(Discount + amount);
-    }
+        var selectedId = SelectedReward?.Id;
 
-    /// <summary>
-    /// Anulează recompensa tocmai acordată și scoate reducerea din bon.
-    ///
-    /// Motivul este scris automat: la casă, cu clientul în față, o casetă în care
-    /// trebuie tastată o explicație ar face corectura mai costisitoare decât
-    /// greșeala. Cine și când a anulat rămâne oricum în jurnalul de audit.
-    /// </summary>
-    private void UndoRedemption()
-    {
-        if (_lastRedemption is null || Summary is null)
-            return;
+        _offer = Summary is { Customer.IsActive: true }
+            ? _loyalty.GetRewardOffer(Summary.Customer.Id)
+            : new RewardOffer();
 
-        var confirmation =
-            $"Anulezi recompensa „{_lastRedemption.RewardName}”?\n\n" +
-            $"Cele {_lastRedemption.PointsSpent} puncte se întorc la client, " +
-            "iar reducerea se scoate din bon.";
+        RewardChoices.Clear();
 
-        if (!Dialogs.Confirm(confirmation))
-            return;
-
-        var result = _loyalty.VoidRedemption(
-            _lastRedemption.Id, "Anulată de casier imediat după acordare", _services.RequireUser);
-
-        if (result.Failed)
+        if (_offer.Available.Count > 0)
         {
-            SetStatus(result.Error!, StatusKind.Warning);
-            ReloadCustomer();
-            NotifyRedemptionState();
-            return;
+            RewardChoices.Add(new RewardChoice(null));
+
+            foreach (var reward in _offer.Available)
+                RewardChoices.Add(new RewardChoice(reward));
+
+            foreach (var choice in RewardChoices)
+                choice.Selected += OnRewardSelected;
+
+            if (RewardChoices.FirstOrDefault(c => c.Reward is not null && c.Reward.Id == selectedId) is { } kept)
+                kept.IsSelected = true;
         }
 
-        // Reducerea se scade doar dacă mai este acolo: casierul poate fi modificat
-        // câmpul între timp, iar în acest caz cifra lui rămâne neatinsă.
-        var toRemove = Math.Min(_lastRedemption.DiscountValue, Discount);
-        if (toRemove > 0m)
+        OnPropertyChanged(nameof(HasRewards), nameof(NextRewardLabel));
+    }
+
+    private void OnRewardSelected(object? sender, EventArgs e)
+    {
+        foreach (var choice in RewardChoices)
         {
-            _pointsDiscount = Math.Max(0m, _pointsDiscount - toRemove);
-            DiscountAmount = Discount - toRemove <= 0m
-                ? string.Empty
-                : AmountParser.Format(Discount - toRemove);
+            if (!ReferenceEquals(choice, sender))
+                choice.IsSelected = false;
         }
 
-        SetStatus(
-            $"Recompensa a fost anulată. Punctele au fost restituite, iar reducerea scoasă din bon.",
-            StatusKind.Success);
-
-        _lastRedemption = null;
-        ReloadCustomer();
-        NotifyRedemptionState();
+        RefreshPreview();
     }
 
-    private void NotifyRedemptionState() => OnPropertyChanged(
-        nameof(CanUndoRedemption), nameof(UndoRedemptionLabel),
-        nameof(HasPointsDiscount), nameof(PointsDiscountLabel));
-
-    /// <summary>Reia campania potrivită pentru valoarea curentă a bonului.</summary>
-    private void RefreshCampaign()
+    private void RefreshPreview()
     {
-        _campaign = Gross > 0 ? _loyalty.GetActiveCampaign(Net) : _loyalty.GetActiveCampaign(0m);
-    }
-
-    private void RefreshRewards()
-    {
-        Rewards.Clear();
-
-        if (Summary is null)
-            return;
-
-        var basket = Gross > 0 ? Net : 0m;
-
-        foreach (var (reward, blocker) in _loyalty.GetRewardsFor(Summary.Customer.Id, basket))
-            Rewards.Add(new RewardOption { Reward = reward, Blocker = blocker });
-    }
-
-    private void RefreshHistory()
-    {
-        History.Clear();
-
-        if (Summary is null)
-            return;
-
-        using var uow = _services.Factory.Create();
-        foreach (var entry in uow.Points.GetTransactions(Summary.Customer.Id, 40))
-            History.Add(entry);
+        _campaign = Summary is not null && Gross > 0 ? _loyalty.GetActiveCampaign(Net) : null;
+        OnPropertyChanged(nameof(NetPreview), nameof(RewardReminder), nameof(PointsPreview), nameof(RecordLabel));
     }
 
     /// <summary>Verifică dacă programul are încă un singur cont, cel de administrator.</summary>
@@ -700,21 +716,18 @@ public sealed class PosViewModel : ViewModelBase
     {
         Rules = _loyalty.GetRules();
         RefreshAccountHint();
-        OnPropertyChanged(nameof(ShowSingleAccountHint));
-        OnPropertyChanged(nameof(Rules), nameof(PointsPreview), nameof(PointsValueLabel));
-        RefreshRewards();
+        OnPropertyChanged(nameof(Rules), nameof(ShowSingleAccountHint), nameof(AskReceiptNumber),
+            nameof(WelcomeLabel), nameof(BirthdayLabel), nameof(BirthdayBonusAvailable));
     }
 
-    private void SetStatus(string message, StatusKind kind)
+    private void SetStatus(StatusKind kind, string title, string detail = "")
     {
-        StatusMessage = message;
         StatusKind = kind;
+        StatusTitle = title;
+        StatusDetail = detail;
     }
 
-    private void ClearStatus() => SetStatus(string.Empty, StatusKind.None);
-
-    private void NotifySearchState() =>
-        OnPropertyChanged(nameof(ShowNoResults), nameof(ShowResultList));
+    private void ClearStatus() => SetStatus(StatusKind.None, string.Empty);
 
     /// <summary>Telefonul, grupat ca pe hârtie: 0722 123 456.</summary>
     private static string FormatPhone(string phone) =>

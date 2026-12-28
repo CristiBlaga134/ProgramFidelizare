@@ -1,6 +1,9 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Fidelizare.App.Infrastructure;
+using Fidelizare.Core.Abstractions;
 using Fidelizare.Core.Model;
 using Fidelizare.Core.Services;
 
@@ -8,20 +11,26 @@ namespace Fidelizare.App.Views;
 
 /// <summary>
 /// Returul unei părți dintr-un bon. Se deschide fie din fișa clientului, cu bonul
-/// deja ales, fie de la casă, unde clientul vine cu bonul în mână și se caută
-/// după numărul lui.
+/// deja ales, fie de la casă, unde se alege bonul din lista clientului sau, dacă
+/// magazinul trece numerele de bon, se caută direct după număr.
 ///
 /// Programul nu știe ce produse au fost pe bon, deci se introduce valoarea celor
 /// returnate, așa cum apare pe documentul de retur al casei de marcat.
 /// </summary>
 public partial class ReturnWindow : Window
 {
+    private readonly bool _receiptNumbers = AppServices.Current.Loyalty.GetRules().AskReceiptNumber;
     private Purchase? _purchase;
 
-    public ReturnWindow(Purchase? purchase = null)
+    /// <param name="purchase">Bonul ales deja, din fișa clientului.</param>
+    /// <param name="customer">Clientul aflat pe ecranul de casă, dacă e vreunul.</param>
+    public ReturnWindow(Purchase? purchase = null, Customer? customer = null)
     {
         InitializeComponent();
         this.FitToWorkArea();
+
+        if (_receiptNumbers)
+            SearchLabel.Text = "NUMĂRUL BONULUI, TELEFON, E-MAIL SAU NUME";
 
         if (purchase is not null)
         {
@@ -29,14 +38,16 @@ public partial class ReturnWindow : Window
             ShowPurchase(purchase);
             Loaded += (_, _) => AmountBox.Focus();
         }
+        else if (customer is not null)
+        {
+            ReceiptPanel.Visibility = Visibility.Collapsed;
+            ShowPurchasesOf(customer);
+        }
         else
         {
             Loaded += (_, _) => ReceiptBox.Focus();
         }
     }
-
-    /// <summary>Clientul bonului returnat, ca ecranul de casă să-l poată afișa după retur.</summary>
-    public int? CustomerId => _purchase?.CustomerId;
 
     private void OnReceiptKeyDown(object sender, KeyEventArgs e)
     {
@@ -52,25 +63,81 @@ public partial class ReturnWindow : Window
     private void FindReceipt()
     {
         HideError();
+        ClearPurchase();
+        PurchasesPanel.Visibility = Visibility.Collapsed;
 
         var text = ReceiptBox.Text.Trim();
         if (text.Length == 0)
         {
-            ShowError("Introdu numărul bonului.");
+            ShowError("Scrie telefonul, e-mailul sau numele clientului.");
             return;
         }
 
-        var purchase = AppServices.Current.Loyalty.FindPurchaseByReceipt(text);
-        if (purchase is null)
+        var loyalty = AppServices.Current.Loyalty;
+
+        // Bonul are întâietate doar unde se trec numere de bon; altfel un număr
+        // vechi ar putea fi confundat cu un telefon.
+        if (_receiptNumbers && loyalty.FindPurchaseByReceipt(text) is { } byReceipt)
         {
-            ClearPurchase();
-            ShowError($"Nu există nicio vânzare înregistrată cu bonul {text}. " +
-                      "Dacă bonul nu a fost trecut la vânzare, returul se face din fișa clientului.");
+            ShowPurchase(byReceipt);
+            AmountBox.Focus();
             return;
         }
 
+        if (FindCustomer(text) is { } customer)
+        {
+            ShowPurchasesOf(customer);
+            return;
+        }
+
+        if (loyalty.FindPurchaseByReceipt(text) is { } purchase)
+        {
+            ShowPurchase(purchase);
+            AmountBox.Focus();
+            return;
+        }
+
+        ShowError($"Nu am găsit „{text}”. Caută clientul după telefon sau e-mail.");
+    }
+
+    /// <summary>Clientul căutat; un nume purtat de mai mulți nu alege pe nimeni.</summary>
+    private static Customer? FindCustomer(string text)
+    {
+        var loyalty = AppServices.Current.Loyalty;
+
+        if (loyalty.FindExact(text) is { } exact)
+            return exact;
+
+        var matches = loyalty.SearchCustomers(new CustomerQuery { SearchText = text, Take = 2 });
+        return matches.Count == 1 ? matches[0] : null;
+    }
+
+    private void ShowPurchasesOf(Customer customer)
+    {
+        var purchases = AppServices.Current.Loyalty.GetReturnablePurchases(customer.Id);
+
+        if (purchases.Count == 0)
+        {
+            ShowError($"{customer.FullName} nu are niciun bon din care să se poată face retur.");
+            return;
+        }
+
+        PurchasesTitle.Text = $"{customer.FullName}: din ce bon returnează?";
+        PurchasesList.ItemsSource = purchases;
+        PurchasesPanel.Visibility = Visibility.Visible;
+
+        // Cel mai des se returnează din ultima cumpărare.
+        PurchasesList.SelectedIndex = 0;
+    }
+
+    private void OnPurchaseSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (PurchasesList.SelectedItem is not Purchase purchase)
+            return;
+
+        HideError();
         ShowPurchase(purchase);
-        AmountBox.Focus();
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => AmountBox.Focus());
     }
 
     private void ShowPurchase(Purchase purchase)
@@ -81,14 +148,15 @@ public partial class ReturnWindow : Window
 
         CustomerText.Text = customer is null
             ? "Client necunoscut"
-            : $"{customer.FullName} · card {customer.CardCode}";
+            : customer.FullName;
 
         PurchaseText.Text =
-            $"Bon {purchase.ReceiptNumber ?? "fără număr"} din {purchase.OccurredAt:dd.MM.yyyy HH:mm}: " +
-            $"{purchase.NetAmount:N2} lei încasați, {purchase.PointsEarned} puncte acordate.";
+            (purchase.ReceiptNumber is null ? "Bonul" : $"Bonul {purchase.ReceiptNumber}") +
+            $" din {purchase.OccurredAt:dd.MM.yyyy HH:mm}: {purchase.NetAmount:N2} lei încasați, " +
+            $"{PointsText.Of(purchase.PointsEarned)}.";
 
         ReturnedText.Text = purchase.HasReturns
-            ? $"Returnat deja: {purchase.ReturnedAmount:N2} lei ({purchase.PointsReturned} puncte). " +
+            ? $"Returnat deja: {purchase.ReturnedAmount:N2} lei ({PointsText.Of(purchase.PointsReturned)}). " +
               $"Mai pot fi returnați {purchase.RemainingAmount:N2} lei."
             : string.Empty;
 
@@ -132,7 +200,7 @@ public partial class ReturnWindow : Window
 
     private void OnAmountChanged(object sender, RoutedEventArgs e) => UpdatePreview();
 
-    /// <summary>Arată dinainte câte puncte se vor retrage, ca responsabilul să poată explica clientului.</summary>
+    /// <summary>Arată dinainte câte puncte se vor retrage, ca să i se poată explica clientului.</summary>
     private void UpdatePreview()
     {
         if (_purchase is null || PreviewText is null)
@@ -153,7 +221,7 @@ public partial class ReturnWindow : Window
         var points = PointsCalculator.PointsToReverseForReturn(_purchase, amount);
         PreviewText.Text = points == 0
             ? "Nu se retrage niciun punct."
-            : $"Se vor retrage {points} puncte.";
+            : $"Se vor retrage {PointsText.Of(points)}.";
     }
 
     private void OnApply(object sender, RoutedEventArgs e)
@@ -187,8 +255,8 @@ public partial class ReturnWindow : Window
         var outcome = result.Value!;
         var message =
             $"Returul de {outcome.Return.Amount:N2} lei a fost înregistrat. " +
-            $"S-au retras {outcome.Return.PointsReversed - outcome.Return.PointsShortfall} puncte; " +
-            $"clientul are acum {outcome.Summary.PointsBalance} puncte.";
+            $"S-au retras {PointsText.Of(outcome.Return.PointsReversed - outcome.Return.PointsShortfall)}; " +
+            $"clientul are acum {PointsText.Of(outcome.Summary.PointsBalance)}.";
 
         if (outcome.FullyReturned)
             message += "\n\nBonul a fost returnat integral.";

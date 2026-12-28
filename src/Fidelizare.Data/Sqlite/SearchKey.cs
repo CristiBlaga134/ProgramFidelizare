@@ -9,7 +9,7 @@ namespace Fidelizare.Data.Sqlite;
 ///
 /// Este necesar pentru că personalul de la casă tastează repede și fără diacritice.
 /// O căutare după „taranu” trebuie să găsească „Țăranu”, altfel clientul e trimis
-/// să își caute cardul, ceea ce anulează tot rostul căutării rapide.
+/// să își caute datele, ceea ce anulează tot rostul căutării rapide.
 /// </summary>
 internal static class SearchKey
 {

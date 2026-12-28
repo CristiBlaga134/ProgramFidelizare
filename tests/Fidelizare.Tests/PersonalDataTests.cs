@@ -71,11 +71,11 @@ public class PersonalDataTests
     }
 
     [Fact]
-    public void Dupa_anonimizare_telefonul_si_cardul_pot_fi_folosite_de_un_client_nou()
+    public void Dupa_anonimizare_telefonul_si_codul_pot_fi_folosite_de_un_client_nou()
     {
         using var env = new TestEnvironment();
         var customer = env.Enroll(phone: "0722111222");
-        var card = customer.CardCode;
+        var code = customer.CardCode;
 
         Assert.True(env.Loyalty.AnonymizeCustomer(customer.Id, "Cerere", env.Admin).Success);
 
@@ -84,7 +84,7 @@ public class PersonalDataTests
             LastName = "Ionescu",
             FirstName = "Maria",
             Phone = "0722111222",
-            CardCode = card,
+            CardCode = code,
         }, env.Admin);
 
         Assert.True(again.Success, again.Error);

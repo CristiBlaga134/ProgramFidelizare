@@ -33,8 +33,8 @@ puncte are propria dată de expirare, iar la revendicare se consumă întâi cel
 care expiră cel mai devreme, ca să nu se piardă degeaba. La casă apare un
 avertisment când clientul are puncte aproape de expirare.
 
-**Retururi.** Când clientul aduce produse înapoi, se introduce numărul bonului
-și valoarea returnată. Punctele se retrag proporțional, iar suma iese și din
+**Retururi.** Când clientul aduce produse înapoi, se alege bonul lui din listă și
+se scrie valoarea returnată. Punctele se retrag proporțional, iar suma iese și din
 rulajul pentru nivel. Pe același bon se pot face mai multe retururi, până la
 valoarea lui.
 
@@ -50,6 +50,20 @@ Toate valorile de mai sus se modifică din aplicație, fără recompilare.
 
 ---
 
+## Cum se lucrează la casă
+
+Ecranul urmează conversația cu clientul:
+
+1. **„Aveți cont la noi?”** Dacă da, clientul spune telefonul sau e-mailul.
+2. **„Vreți să folosiți punctele?”** Apar doar reducerile pe care le poate folosi.
+   „Nu acum” este ales din start.
+3. Se scrie **totalul bonului**. Punctele se scad abia la înregistrare, odată cu
+   vânzarea, iar ecranul revine singur la prima întrebare.
+
+Dacă nu are cont, i se face unul din trei câmpuri: nume, prenume, telefon sau e-mail.
+
+---
+
 ## Ce își configurează magazinul singur
 
 Programul este gândit ca o platformă, nu ca o aplicație cu reguli fixe. Din
@@ -62,7 +76,7 @@ Programul este gândit ca o platformă, nu ca o aplicație cu reguli fixe. Din
 | Catalogul de recompense, cu praguri și rezervări pe nivel | Recompense |
 | Campanii promoționale, pe perioade și pe zile ale săptămânii | Campanii |
 | Câmpuri proprii pe fișa clientului: mărime, oraș, stil preferat | Câmpuri client |
-| Logo, culoarea programului, formatul codului de card | Identitate |
+| Logo, culoarea programului | Identitate |
 | Toate regulile de acumulare, expirare și bonusuri | Reguli |
 | Conturile personalului, pe trei roluri | Utilizatori |
 
@@ -92,7 +106,7 @@ ProgramFidelizare.slnx
 │   ├── Fidelizare.Data     Stocarea în SQLite: schemă, migrări, repository-uri.
 │   └── Fidelizare.App      Interfața WPF.
 ├── tests/
-│   └── Fidelizare.Tests    154 de teste: motorul de puncte, retururile, copiile, datele personale, parolele, actualizările.
+│   └── Fidelizare.Tests    182 de teste: motorul de puncte, fluxul de la casă, retururile, copiile, datele personale, parolele, actualizările.
 └── docs/
 ```
 

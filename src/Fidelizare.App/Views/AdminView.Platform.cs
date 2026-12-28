@@ -197,12 +197,9 @@ public partial class AdminView
         var rules = AppServices.Current.Loyalty.GetRules();
 
         AccentBox.Text = rules.AccentColorHex;
-        CardPrefixBox.Text = rules.CardCodePrefix;
-        CardDigitsBox.Text = rules.CardCodeDigits.ToString();
 
         BuildPalette();
         UpdateAccentPreview();
-        UpdateCardSample();
         RefreshLogoPreview();
 
         BrandingStatus.Text = string.Empty;
@@ -247,20 +244,6 @@ public partial class AdminView
         }
 
         AccentPreview.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(AccentBox.Text));
-    }
-
-    private void OnCardFormatChanged(object sender, TextChangedEventArgs e) => UpdateCardSample();
-
-    private void UpdateCardSample()
-    {
-        if (CardSampleText is null)
-            return;
-
-        var prefix = CardPrefixBox.Text.Trim();
-
-        CardSampleText.Text = int.TryParse(CardDigitsBox.Text.Trim(), out var digits) && digits is >= 3 and <= 12
-            ? prefix + new string('0', digits - 1) + "1"
-            : "—";
     }
 
     private void RefreshLogoPreview()
@@ -316,15 +299,7 @@ public partial class AdminView
         var services = AppServices.Current;
         var rules = services.Loyalty.GetRules();
 
-        if (!int.TryParse(CardDigitsBox.Text.Trim(), out var digits))
-        {
-            Dialogs.Error("Numărul de cifre trebuie să fie un număr întreg.");
-            return;
-        }
-
         rules.AccentColorHex = AccentBox.Text.Trim();
-        rules.CardCodePrefix = CardPrefixBox.Text.Trim();
-        rules.CardCodeDigits = digits;
 
         var result = services.Loyalty.SaveRules(rules, services.RequireUser);
 

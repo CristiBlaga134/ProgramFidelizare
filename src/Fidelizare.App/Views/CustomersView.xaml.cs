@@ -11,7 +11,7 @@ namespace Fidelizare.App.Views;
 /// <summary>Lista de clienți, cu căutare și acces la fișa completă.</summary>
 public partial class CustomersView : UserControl, IRefreshable
 {
-    private const string SearchHint = "Caută după nume, telefon sau cod de card";
+    private const string SearchHint = "Caută după nume, telefon sau e-mail";
 
     /// <summary>
     /// Căutarea nu pornește la fiecare tastă: se așteaptă o scurtă pauză, altfel

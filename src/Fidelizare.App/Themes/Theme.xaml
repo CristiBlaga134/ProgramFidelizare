@@ -201,6 +201,42 @@
         <Setter Property="Padding" Value="20,10" />
     </Style>
 
+    <!--
+        Variantele dintre care alege clientul la casă, una singură odată: „Nu acum”
+        sau una dintre recompense. Mari cât să fie atinse și pe un ecran tactil.
+    -->
+    <Style TargetType="RadioButton" x:Key="ChoiceButton">
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="0,0,10,10" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Root" MinWidth="120" MinHeight="60" Padding="16,8"
+                            Background="{StaticResource Surface}"
+                            BorderBrush="{StaticResource BorderStrong}" BorderThickness="2"
+                            CornerRadius="{StaticResource RadiusLarge}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{StaticResource SurfaceAlt}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentDark}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoft}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ========================================================== Câmpuri ==== -->
 
     <Style TargetType="TextBox">

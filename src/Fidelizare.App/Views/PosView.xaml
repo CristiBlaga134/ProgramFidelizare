@@ -8,482 +8,379 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d">
 
+    <!--
+        Ecranul urmează conversația cu clientul, câte o întrebare pe rând:
+        „Aveți cont la noi?” → „Vreți să folosiți punctele?” și bonul, sau clientul
+        nou. Pe ecran stă doar ce ține de întrebarea curentă.
+    -->
     <Grid Margin="26,22">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- ================================================== Căutare ==== -->
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0">
-                <TextBlock Text="Casă" Style="{StaticResource H1}" />
-                <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"
-                           Text="Scanează cardul, tastează telefonul sau caută clientul după nume." />
-            </StackPanel>
-
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
-                <Button Content="Retur" Style="{StaticResource SecondaryButton}"
-                        Click="OnReturn" Margin="0,0,8,0" />
-                <Button Content="Client nou" Style="{StaticResource SecondaryButton}"
-                        Click="OnNewCustomer" Margin="0,0,8,0" />
-                <Button Content="Golește ecranul" Style="{StaticResource SecondaryButton}"
-                        Command="{Binding ClearCommand}" />
-            </StackPanel>
+            <TextBlock Grid.Column="0" Text="Casă" Style="{StaticResource H1}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Retur" Style="{StaticResource SecondaryButton}" Click="OnReturn" />
         </Grid>
 
-        <Grid Grid.Row="1" Margin="0,18,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,18,0,0">
+            <StackPanel MaxWidth="760">
 
-            <TextBox x:Name="SearchInput" Grid.Column="0"
-                     Style="{StaticResource SearchBox}"
-                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                     KeyDown="OnSearchKeyDown" />
+                <!-- ============================ Un singur cont în program ==== -->
+                <Border Background="{StaticResource WarningSoft}"
+                        CornerRadius="6" Padding="14,10" Margin="0,0,0,14"
+                        Visibility="{Binding ShowSingleAccountHint, Converter={StaticResource BoolToVisibility}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-            <Button Grid.Column="1" Content="Caută" Margin="10,0,0,0" MinWidth="110"
-                    Style="{StaticResource BigButton}" Command="{Binding SearchCommand}" />
-        </Grid>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock FontWeight="SemiBold" Foreground="{StaticResource Warning}"
+                                       Text="Lucrezi cu contul de administrator" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Foreground="{StaticResource Warning}"
+                                       Text="Programul reține cine a făcut fiecare operațiune, dar deocamdată există un singur cont. Fără conturi separate, jurnalul va arăta „Administrator” peste tot." />
+                        </StackPanel>
 
-        <!-- ================================================= Conținut ==== -->
-        <Grid Grid.Row="2" Margin="0,18,0,0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="480" />
-                <ColumnDefinition Width="400" />
-            </Grid.ColumnDefinitions>
+                        <Button Grid.Column="1" Content="Creează conturi" Margin="12,0,0,0"
+                                VerticalAlignment="Center" Click="OnOpenStaffAccounts" />
+                    </Grid>
+                </Border>
 
-            <Border Grid.Row="0" Grid.ColumnSpan="2" Background="{StaticResource WarningSoft}"
-                    CornerRadius="6" Padding="14,10" Margin="0,0,0,14"
-                    Visibility="{Binding ShowSingleAccountHint, Converter={StaticResource BoolToVisibility}}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <!-- ==================================== Ce s-a întâmplat ==== -->
+                <Border CornerRadius="8" Padding="18,14" Margin="0,0,0,14"
+                        Visibility="{Binding StatusTitle, Converter={StaticResource TextToVisibility}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                            <Setter Property="TextElement.Foreground" Value="{DynamicResource Accent}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StatusKind}" Value="Success">
+                                    <Setter Property="Background" Value="{StaticResource SuccessSoft}" />
+                                    <Setter Property="TextElement.Foreground" Value="{StaticResource Success}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusKind}" Value="Warning">
+                                    <Setter Property="Background" Value="{StaticResource WarningSoft}" />
+                                    <Setter Property="TextElement.Foreground" Value="{StaticResource Warning}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusKind}" Value="Error">
+                                    <Setter Property="Background" Value="{StaticResource DangerSoft}" />
+                                    <Setter Property="TextElement.Foreground" Value="{StaticResource Danger}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
 
-                    <StackPanel Grid.Column="0">
-                        <TextBlock FontWeight="SemiBold" Foreground="{StaticResource Warning}"
-                                   Text="Lucrezi cu contul de administrator" />
-                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Foreground="{StaticResource Warning}"
-                                   Text="Programul reține cine a făcut fiecare operațiune, dar deocamdată există un singur cont. Fără conturi separate, jurnalul va arăta „Administrator” peste tot." />
+                    <StackPanel>
+                        <TextBlock x:Name="StatusTitleText" Text="{Binding StatusTitle}" FontSize="17"
+                                   FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock x:Name="StatusDetailText" Text="{Binding StatusDetail}" TextWrapping="Wrap"
+                                   Margin="0,4,0,0"
+                                   Visibility="{Binding StatusDetail, Converter={StaticResource TextToVisibility}}" />
                     </StackPanel>
+                </Border>
 
-                    <Button Grid.Column="1" Content="Creează conturi" Margin="12,0,0,0"
-                            VerticalAlignment="Center" Click="OnOpenStaffAccounts" />
-                </Grid>
-            </Border>
+                <!-- ============================ 1. „Aveți cont la noi?” ==== -->
+                <Border x:Name="IdentifyPanel" Style="{StaticResource Card}" Padding="26"
+                        Visibility="{Binding IsIdentify, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="„Aveți cont la noi?”" Style="{StaticResource H1}" />
 
-            <!-- ========================================== Coloana stângă ==== -->
-            <ScrollViewer Grid.Row="1" Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,18,0">
-                <StackPanel>
+                        <TextBlock Text="DA: TELEFONUL SAU E-MAILUL" Style="{StaticResource FieldLabel}"
+                                   Margin="0,20,0,6" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
 
-                    <!-- Nicio căutare încă -->
-                    <Border Style="{StaticResource Card}"
-                            Visibility="{Binding HasCustomer, Converter={StaticResource InverseBoolToVisibility}}">
-                        <StackPanel>
-                            <TextBlock Text="Niciun client selectat" Style="{StaticResource H2}" />
-                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
-                                       Text="Caută clientul înainte de a înregistra vânzarea. Dacă nu este încă înscris în program, apasă „Client nou” — înscrierea durează câteva secunde și clientul primește imediat bonusul de bun venit." />
+                            <TextBox x:Name="SearchInput" Grid.Column="0" Style="{StaticResource SearchBox}"
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="OnSearchKeyDown" />
+                            <Button Grid.Column="1" Content="Caută" Margin="10,0,0,0" MinWidth="120"
+                                    Style="{StaticResource BigButton}" Command="{Binding SearchCommand}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0"
+                                   Text="Dacă nu și le amintește, caută după nume." />
 
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,16,0,0" TextWrapping="Wrap"
-                                       Text="Poți căuta după codul de pe card, după numărul de telefon sau după nume. Diacriticele nu contează." />
-                        </StackPanel>
-                    </Border>
+                        <Border Background="{StaticResource WarningSoft}" CornerRadius="6"
+                                Padding="14,11" Margin="0,16,0,0"
+                                Visibility="{Binding NotFoundText, Converter={StaticResource TextToVisibility}}">
+                            <TextBlock x:Name="NotFoundMessage" Text="{Binding NotFoundText}" TextWrapping="Wrap"
+                                       FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Warning}" />
+                        </Border>
 
-                    <!-- Fără rezultate -->
-                    <Border Style="{StaticResource Card}" Margin="0,12,0,0"
-                            Background="{StaticResource WarningSoft}"
-                            BorderBrush="{StaticResource Warning}"
-                            Visibility="{Binding ShowNoResults, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <TextBlock Text="Niciun client găsit" Style="{StaticResource H3}"
-                                       Foreground="{StaticResource Warning}" />
-                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                       Text="Verifică textul căutat sau înscrie clientul în program apăsând „Client nou”." />
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Mai multe potriviri -->
-                    <Border Style="{StaticResource Card}" Margin="0,12,0,0"
-                            Visibility="{Binding ShowResultList, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <TextBlock Text="Mai mulți clienți se potrivesc" Style="{StaticResource H3}" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,10"
-                                       Text="Alege clientul corect din listă." />
+                        <StackPanel Margin="0,18,0,0"
+                                    Visibility="{Binding ShowResultList, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Care dintre ei este?" Style="{StaticResource H2}" Margin="0,0,0,10" />
 
                             <ItemsControl ItemsSource="{Binding SearchResults}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type model:Customer}">
-                                        <Button Style="{StaticResource SecondaryButton}"
-                                                HorizontalContentAlignment="Stretch"
-                                                Margin="0,0,0,6" Padding="12,9"
+                                        <Button Style="{StaticResource SecondaryButton}" MinHeight="44"
+                                                Margin="0,0,0,6" HorizontalAlignment="Stretch"
                                                 Command="{Binding DataContext.SelectCustomerCommand,
                                                           RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="{Binding FullName}"
-                                                           FontWeight="SemiBold" />
-                                                <TextBlock Grid.Column="1" Style="{StaticResource Caption}"
-                                                           Text="{Binding CardCode, StringFormat='Card {0}'}" />
-                                            </Grid>
+                                            <TextBlock>
+                                                <Run Text="{Binding FullName, Mode=OneWay}" />
+                                                <Run Text="  " />
+                                                <Run Text="{Binding Phone, Mode=OneWay}" FontWeight="Normal" />
+                                                <Run Text="  " />
+                                                <Run Text="{Binding Email, Mode=OneWay}" FontWeight="Normal" />
+                                            </TextBlock>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
-                    </Border>
 
-                    <!-- ================================== Fișa clientului -->
-                    <Border Style="{StaticResource Card}"
-                            Visibility="{Binding HasCustomer, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
+                        <Separator Margin="0,22" />
+
+                        <Button Content="Nu are cont. Facem unul acum" Style="{StaticResource SecondaryButton}"
+                                FontSize="15" MinHeight="46" HorizontalAlignment="Left" Padding="20,10"
+                                Command="{Binding StartEnrollCommand}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ========================================== 2. Client nou ==== -->
+                <Border x:Name="EnrollPanel" Style="{StaticResource Card}" Padding="26"
+                        Visibility="{Binding IsEnroll, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Client nou" Style="{StaticResource H1}" />
+                                <TextBlock Text="{Binding WelcomeLabel}" Style="{StaticResource Muted}" Margin="0,4,0,0"
+                                           Visibility="{Binding WelcomeLabel, Converter={StaticResource TextToVisibility}}" />
+                            </StackPanel>
+
+                            <Button Grid.Column="1" Content="Înapoi" Style="{StaticResource GhostButton}"
+                                    VerticalAlignment="Top" Command="{Binding RestartCommand}" />
+                        </Grid>
+
+                        <Grid Margin="0,20,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="NUME" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="NewLastNameBox" Style="{StaticResource SearchBox}"
+                                         Text="{Binding NewLastName, UpdateSourceTrigger=PropertyChanged}"
+                                         KeyDown="OnEnrollKeyDown" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="PRENUME" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="NewFirstNameBox" Style="{StaticResource SearchBox}"
+                                         Text="{Binding NewFirstName, UpdateSourceTrigger=PropertyChanged}"
+                                         KeyDown="OnEnrollKeyDown" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="TELEFON SAU E-MAIL" Style="{StaticResource FieldLabel}" Margin="0,16,0,4" />
+                        <TextBox x:Name="NewContactBox" Style="{StaticResource SearchBox}"
+                                 Text="{Binding NewContact, UpdateSourceTrigger=PropertyChanged}"
+                                 KeyDown="OnEnrollKeyDown" />
+
+                        <!-- Câmpurile pe care magazinul le-a făcut obligatorii. -->
+                        <StackPanel x:Name="RequiredFieldsPanel" />
+
+                        <CheckBox Content="Vrea să primească oferte (bifează doar dacă a fost de acord)"
+                                  IsChecked="{Binding NewConsent}" Margin="0,16,0,0" />
+
+                        <!-- Telefonul sau e-mailul e deja al altui client. -->
+                        <Border Background="{StaticResource WarningSoft}" CornerRadius="6"
+                                Padding="14,12" Margin="0,18,0,0"
+                                Visibility="{Binding ExistingText, Converter={StaticResource TextToVisibility}}">
+                            <StackPanel>
+                                <TextBlock x:Name="ExistingMessage" Text="{Binding ExistingText}" TextWrapping="Wrap"
+                                           FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Warning}" />
+                                <WrapPanel Margin="0,10,0,0">
+                                    <Button Content="Folosește contul acela" Margin="0,0,10,0"
+                                            Command="{Binding UseExistingCommand}" />
+                                    <Button Content="E altă persoană, fă cont nou" Style="{StaticResource SecondaryButton}"
+                                            Click="OnEnrollAnyway"
+                                            Visibility="{Binding CanEnrollAnyway, Converter={StaticResource BoolToVisibility}}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid Margin="0,24,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button Grid.Column="0" Content="Mai multe detalii" Style="{StaticResource GhostButton}"
+                                    HorizontalAlignment="Left" Click="OnMoreDetails"
+                                    ToolTip="Ziua de naștere, observații" />
+                            <Button Grid.Column="1" Content="Fă contul" Style="{StaticResource BigButton}"
+                                    MinWidth="200" Click="OnEnroll" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- ================================= 3. Clientul și bonul ==== -->
+                <Border x:Name="SalePanel" Style="{StaticResource Card}" Padding="26"
+                        Visibility="{Binding IsSale, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="{Binding CustomerName}" Style="{StaticResource H1}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding CustomerDetails}" Style="{StaticResource Muted}"
+                                           Margin="0,4,0,0" TextWrapping="Wrap" />
+
+                                <WrapPanel Margin="-8,6,0,0">
+                                    <Button Content="Alt client" Style="{StaticResource GhostButton}"
+                                            Command="{Binding RestartCommand}" />
+                                    <Button x:Name="FullRecordButton" Content="Vezi fișa completă"
+                                            Style="{StaticResource GhostButton}" Click="OnOpenCustomer" />
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Margin="20,0,0,0">
+                                <TextBlock x:Name="PointsBalanceText" Text="{Binding PointsBalance}"
+                                           Style="{StaticResource Metric}" FontSize="34"
+                                           HorizontalAlignment="Right" Foreground="{DynamicResource Accent}" />
+                                <TextBlock Text="{Binding PointsCaption}" Style="{StaticResource Muted}"
+                                           HorizontalAlignment="Right" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Background="{StaticResource DangerSoft}" CornerRadius="6"
+                                Padding="14,11" Margin="0,16,0,0"
+                                Visibility="{Binding InactiveText, Converter={StaticResource TextToVisibility}}">
+                            <TextBlock Text="{Binding InactiveText}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Danger}" />
+                        </Border>
+
+                        <Border Background="{StaticResource SuccessSoft}" CornerRadius="6"
+                                Padding="14,9" Margin="0,16,0,0"
+                                Visibility="{Binding BirthdayBonusAvailable, Converter={StaticResource BoolToVisibility}}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="{Binding CustomerName}" Style="{StaticResource H1}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"
-                                               Text="{Binding CardLabel}" />
-                                    <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0"
-                                               Text="{Binding ContactLabel}" />
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                                    <Border CornerRadius="20" Padding="14,5" HorizontalAlignment="Right"
-                                            Background="{Binding TierColor, Converter={StaticResource HexToBrush}}">
-                                        <TextBlock Text="{Binding TierName}" Foreground="White"
-                                                   FontWeight="SemiBold" FontSize="12.5" />
-                                    </Border>
-                                    <Button Content="Vezi fișa completă" Style="{StaticResource GhostButton}"
-                                            HorizontalAlignment="Right" Margin="0,6,0,0"
-                                            Click="OnOpenCustomer" />
-                                </StackPanel>
+                                <TextBlock Grid.Column="0" Text="{Binding BirthdayLabel}" VerticalAlignment="Center"
+                                           TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{StaticResource Success}" />
+                                <Button Grid.Column="1" Content="Dă punctele" Margin="12,0,0,0"
+                                        Command="{Binding BirthdayBonusCommand}" />
                             </Grid>
+                        </Border>
 
-                            <Separator />
+                        <Separator Margin="0,20" />
 
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+                        <!-- Întrebarea apare doar dacă are ce să folosească. -->
+                        <StackPanel x:Name="RewardsPanel" Margin="0,0,0,14"
+                                    Visibility="{Binding HasRewards, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="„Vreți să folosiți punctele?”" Style="{StaticResource H2}" FontSize="18"
+                                       Margin="0,0,0,12" />
 
-                                <StackPanel Grid.Column="0" MinWidth="150">
-                                    <TextBlock Text="PUNCTE DISPONIBILE" Style="{StaticResource FieldLabel}" />
-                                    <TextBlock Text="{Binding PointsBalance}" Style="{StaticResource Metric}"
-                                               Foreground="{DynamicResource Accent}" />
-                                    <TextBlock Text="{Binding PointsValueLabel}" Style="{StaticResource Caption}" />
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="20,0,0,0">
-                                    <ProgressBar Height="8" Minimum="0" Maximum="100"
-                                                 Value="{Binding ProgressPercent, Mode=OneWay}"
-                                                 Background="{StaticResource Bg}"
-                                                 Foreground="{DynamicResource Accent}"
-                                                 BorderThickness="0" />
-                                    <TextBlock Text="{Binding ProgressLabel}" Style="{StaticResource Caption}"
-                                               Margin="0,7,0,0" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding TierBenefits}" Style="{StaticResource Caption}"
-                                               Margin="0,4,0,0" TextWrapping="Wrap"
-                                               Foreground="{StaticResource TextFaint}" />
-                                </StackPanel>
-                            </Grid>
-
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0">
-                                <Run Text="{Binding LastPurchaseLabel, Mode=OneWay}" />
-                                <Run Text="  ·  " />
-                                <Run Text="{Binding LifetimeLabel, Mode=OneWay}" />
-                            </TextBlock>
-
-                            <!-- Avertisment de expirare -->
-                            <Border Background="{StaticResource WarningSoft}" CornerRadius="6"
-                                    Padding="12,9" Margin="0,12,0,0"
-                                    Visibility="{Binding HasExpiryWarning, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock Text="{Binding ExpiryWarning}" Foreground="{StaticResource Warning}"
-                                           TextWrapping="Wrap" FontWeight="SemiBold" />
-                            </Border>
-
-                            <!-- Zi de naștere -->
-                            <Border Background="{StaticResource SuccessSoft}" CornerRadius="6"
-                                    Padding="12,9" Margin="0,10,0,0"
-                                    Visibility="{Binding BirthdayBonusAvailable, Converter={StaticResource BoolToVisibility}}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
-                                               Foreground="{StaticResource Success}" FontWeight="SemiBold"
-                                               Text="Clientul își serbează zilele. Bonusul aniversar poate fi acordat." />
-                                    <Button Grid.Column="1" Content="Acordă bonusul" Margin="10,0,0,0"
-                                            Command="{Binding BirthdayBonusCommand}" />
-                                </Grid>
-                            </Border>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- ================================= Înregistrare bon -->
-                    <Border Style="{StaticResource Card}" Margin="0,14,0,0"
-                            Visibility="{Binding HasCustomer, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <TextBlock Text="Înregistrează vânzarea" Style="{StaticResource H2}" />
-
-                            <Border Background="{StaticResource SuccessSoft}" CornerRadius="6"
-                                    Padding="12,9" Margin="0,10,0,0"
-                                    Visibility="{Binding HasCampaign, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock Text="{Binding CampaignLabel}" TextWrapping="Wrap"
-                                           FontWeight="SemiBold" Foreground="{StaticResource Success}" />
-                            </Border>
-
-                            <Border Background="{DynamicResource AccentSoft}" CornerRadius="6"
-                                    Padding="12,9" Margin="0,10,0,0"
-                                    Visibility="{Binding HasPointsDiscount, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock Text="{Binding PointsDiscountLabel}" TextWrapping="Wrap"
-                                           FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
-                            </Border>
-
-                            <Border Background="{StaticResource WarningSoft}" CornerRadius="6"
-                                    Padding="12,8" Margin="0,10,0,0"
-                                    Visibility="{Binding CanUndoRedemption, Converter={StaticResource BoolToVisibility}}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
-                                               Style="{StaticResource Caption}" Foreground="{StaticResource Warning}"
-                                               Text="Ai acordat greșit recompensa? O poți anula acum, fără responsabil." />
-
-                                    <Button Grid.Column="1" Margin="10,0,0,0"
-                                            Style="{StaticResource SecondaryButton}"
-                                            Content="{Binding UndoRedemptionLabel}"
-                                            Command="{Binding UndoRedemptionCommand}" />
-                                </Grid>
-                            </Border>
-
-                            <Grid Margin="0,14,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="14" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="14" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="VALOARE BON (LEI)" Style="{StaticResource FieldLabel}" />
-                                    <TextBox x:Name="GrossInput" Style="{StaticResource AmountBox}"
-                                             Text="{Binding GrossAmount, UpdateSourceTrigger=PropertyChanged}"
-                                             KeyDown="OnAmountKeyDown" />
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="2">
-                                    <TextBlock Text="REDUCERE (LEI)" Style="{StaticResource FieldLabel}" />
-                                    <TextBox Style="{StaticResource AmountBox}"
-                                             Text="{Binding DiscountAmount, UpdateSourceTrigger=PropertyChanged}"
-                                             KeyDown="OnAmountKeyDown" />
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="4">
-                                    <TextBlock Text="NUMĂR BON (OPȚIONAL)" Style="{StaticResource FieldLabel}" />
-                                    <TextBox Style="{StaticResource AmountBox}" TextAlignment="Left"
-                                             Text="{Binding ReceiptNumber, UpdateSourceTrigger=PropertyChanged}"
-                                             KeyDown="OnAmountKeyDown" />
-                                </StackPanel>
-                            </Grid>
-
-                            <Grid Margin="0,14,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <StackPanel Grid.Column="0" Margin="0,0,24,0">
-                                    <TextBlock Text="DE ÎNCASAT" Style="{StaticResource FieldLabel}" />
-                                    <TextBlock Text="{Binding NetPreview}" Style="{StaticResource H2}" />
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="PUNCTE ACORDATE" Style="{StaticResource FieldLabel}" />
-                                    <TextBlock Text="{Binding PointsPreview}" Style="{StaticResource H3}"
-                                               Foreground="{StaticResource Success}" TextWrapping="Wrap" />
-                                </StackPanel>
-
-                                <Button Grid.Column="2" Content="Înregistrează vânzarea"
-                                        Style="{StaticResource BigButton}" MinWidth="210"
-                                        Command="{Binding RecordSaleCommand}" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- ========================================== Rezultat -->
-                    <Border CornerRadius="8" Padding="14,12" Margin="0,14,0,0"
-                            Visibility="{Binding StatusMessage, Converter={StaticResource TextToVisibility}}">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding StatusKind}" Value="Success">
-                                        <Setter Property="Background" Value="{StaticResource SuccessSoft}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding StatusKind}" Value="Warning">
-                                        <Setter Property="Background" Value="{StaticResource WarningSoft}" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding StatusKind}" Value="Error">
-                                        <Setter Property="Background" Value="{StaticResource DangerSoft}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-
-                        <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontWeight="SemiBold">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource BaseText}">
-                                    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding StatusKind}" Value="Success">
-                                            <Setter Property="Foreground" Value="{StaticResource Success}" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding StatusKind}" Value="Warning">
-                                            <Setter Property="Foreground" Value="{StaticResource Warning}" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding StatusKind}" Value="Error">
-                                            <Setter Property="Foreground" Value="{StaticResource Danger}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ========================================= Coloana dreaptă ==== -->
-            <Grid Grid.Row="1" Grid.Column="1"
-                  Visibility="{Binding HasCustomer, Converter={StaticResource BoolToVisibility}}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <Border Grid.Row="0" Style="{StaticResource CardTight}">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-
-                        <StackPanel Grid.Row="0" Margin="6,4,6,10">
-                            <TextBlock Text="Recompense" Style="{StaticResource H2}" />
-                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"
-                                       Text="Completează valoarea bonului ca să se activeze recompensele cu prag minim." />
-                        </StackPanel>
-
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding Rewards}">
+                            <ItemsControl ItemsSource="{Binding RewardChoices}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type vm:RewardOption}">
-                                        <Border Background="{StaticResource SurfaceAlt}"
-                                                BorderBrush="{StaticResource Border}" BorderThickness="1"
-                                                CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                                    <DataTemplate DataType="{x:Type vm:RewardChoice}">
+                                        <RadioButton Style="{StaticResource ChoiceButton}"
+                                                     IsChecked="{Binding IsSelected, Mode=TwoWay}">
                                             <StackPanel>
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="0" Text="{Binding Name}"
-                                                               FontWeight="SemiBold" TextWrapping="Wrap" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding ValueLabel}"
-                                                               Foreground="{DynamicResource Accent}"
-                                                               FontWeight="SemiBold" Margin="8,0,0,0" />
-                                                </Grid>
-
-                                                <TextBlock Text="{Binding PointsLabel}"
-                                                           Style="{StaticResource Caption}" Margin="0,3,0,0" />
-
-                                                <TextBlock Text="{Binding Blocker}" TextWrapping="Wrap"
-                                                           Style="{StaticResource Caption}"
-                                                           Foreground="{StaticResource Warning}" Margin="0,6,0,0"
-                                                           Visibility="{Binding Blocker,
-                                                                        Converter={StaticResource TextToVisibility}}" />
-
-                                                <Button Content="Acordă recompensa" Margin="0,10,0,0"
-                                                        HorizontalAlignment="Stretch"
-                                                        IsEnabled="{Binding CanRedeem}"
-                                                        Command="{Binding DataContext.RedeemCommand,
-                                                                  RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}" />
+                                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold"
+                                                           HorizontalAlignment="Center" />
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}"
+                                                           HorizontalAlignment="Center" Margin="0,2,0,0"
+                                                           Visibility="{Binding Detail, Converter={StaticResource TextToVisibility}}" />
                                             </StackPanel>
-                                        </Border>
+                                        </RadioButton>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </ScrollViewer>
-                    </Grid>
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding ExpiryWarning}" TextWrapping="Wrap" Margin="0,0,0,14"
+                                   FontWeight="SemiBold" Foreground="{StaticResource Warning}"
+                                   Visibility="{Binding ExpiryWarning, Converter={StaticResource TextToVisibility}}" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="220" />
+                                <ColumnDefinition Width="24" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="TOTAL BON (LEI)" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="GrossInput" Style="{StaticResource AmountBox}" FontSize="22"
+                                         MinHeight="54"
+                                         Text="{Binding GrossAmount, UpdateSourceTrigger=PropertyChanged}"
+                                         KeyDown="OnAmountKeyDown" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="DE ÎNCASAT" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="NetPreviewText" Text="{Binding NetPreview}"
+                                           Style="{StaticResource Metric}" />
+                                <TextBlock x:Name="PointsPreviewText" Text="{Binding PointsPreview}" TextWrapping="Wrap"
+                                           Margin="0,2,0,0" Foreground="{StaticResource Success}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Doar dacă magazinul a ales, în Reguli, să treacă și numărul bonului. -->
+                        <StackPanel Width="220" HorizontalAlignment="Left" Margin="0,14,0,0"
+                                    Visibility="{Binding AskReceiptNumber, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="NUMĂR BON" Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="ReceiptInput" Style="{StaticResource SearchBox}"
+                                     Text="{Binding ReceiptNumber, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="OnAmountKeyDown" />
+                        </StackPanel>
+
+                        <Border Style="{StaticResource Banner}" Margin="0,16,0,0" Padding="14,11"
+                                Visibility="{Binding RewardReminder, Converter={StaticResource TextToVisibility}}">
+                            <TextBlock x:Name="RewardReminderText" Text="{Binding RewardReminder}" TextWrapping="Wrap"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
+                        </Border>
+
+                        <Grid Margin="0,24,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock x:Name="NextRewardText" Grid.Column="0" Text="{Binding NextRewardLabel}"
+                                       Style="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Margin="0,0,16,0" />
+                            <Button x:Name="RecordButton" Grid.Column="1" Content="{Binding RecordLabel}"
+                                    Style="{StaticResource BigButton}" MinWidth="220" MinHeight="54"
+                                    Command="{Binding RecordSaleCommand}" />
+                        </Grid>
+                    </StackPanel>
                 </Border>
-
-                <Border Grid.Row="1" Style="{StaticResource CardTight}" Margin="0,12,0,0" MaxHeight="260">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Grid.Row="0" Text="Mișcări recente" Style="{StaticResource H3}"
-                                   Margin="6,4,6,8" />
-
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding History}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type model:PointTransaction}">
-                                        <Grid Margin="6,5">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-
-                                            <StackPanel Grid.Column="0">
-                                                <TextBlock Text="{Binding TypeLabel}" FontSize="12.5" />
-                                                <TextBlock Text="{Binding OccurredAt, StringFormat='dd.MM.yyyy HH:mm'}"
-                                                           Style="{StaticResource Caption}" />
-                                            </StackPanel>
-
-                                            <TextBlock Grid.Column="1" VerticalAlignment="Center"
-                                                       FontWeight="SemiBold"
-                                                       Text="{Binding Points, Converter={StaticResource SignedPoints}}"
-                                                       Foreground="{Binding Points, Converter={StaticResource PointsBrush}}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                    </Grid>
-                </Border>
-            </Grid>
-        </Grid>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>
