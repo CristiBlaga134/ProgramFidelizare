@@ -309,7 +309,21 @@ public partial class AdminView : UserControl, IRefreshable
         if (UsersTab.Visibility != Visibility.Visible)
             return;
 
-        UsersGrid.ItemsSource = AppServices.Current.Auth.GetUsers();
+        var services = AppServices.Current;
+        UsersGrid.ItemsSource = services.Auth.GetUsers();
+
+        RecoveryCodeStatus.Text = services.Auth.GetRecoveryCodeDate(services.RequireUser.Id) is { } made
+            ? $"Cod făcut pe {made:dd.MM.yyyy}."
+            : "Nu ai cod de recuperare.";
+    }
+
+    /// <summary>Un cod nou pentru contul propriu, când cel vechi s-a pierdut.</summary>
+    private void OnRecoveryCode(object sender, RoutedEventArgs e)
+    {
+        var dialog = new RecoveryCodeWindow(AppServices.Current.RequireUser) { Owner = Window.GetWindow(this) };
+
+        if (dialog.ShowDialog() == true)
+            LoadUsers();
     }
 
     private void OnNewUser(object sender, RoutedEventArgs e)

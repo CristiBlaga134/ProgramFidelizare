@@ -92,7 +92,7 @@ ProgramFidelizare.slnx
 │   ├── Fidelizare.Data     Stocarea în SQLite: schemă, migrări, repository-uri.
 │   └── Fidelizare.App      Interfața WPF.
 ├── tests/
-│   └── Fidelizare.Tests    135 de teste: motorul de puncte, retururile, copiile, datele personale, actualizările.
+│   └── Fidelizare.Tests    154 de teste: motorul de puncte, retururile, copiile, datele personale, parolele, actualizările.
 └── docs/
 ```
 
@@ -162,6 +162,33 @@ Instalat cu programul de instalare, programul își ține datele în
 `C:\ProgramData\ProgramFidelizare`. Folosit doar ca executabil, baza de date se
 creează într-un subfolder `date`, lângă el; dacă locul nu permite scrierea, datele
 merg automat în folderul utilizatorului.
+
+## Parole uitate
+
+Recuperarea funcționează fără internet, deci fără e-mail.
+
+**Casierul și responsabilul** cer o parolă nouă administratorului, care o
+resetează din **Administrare → Utilizatori**. La următoarea intrare își aleg una
+proprie.
+
+**Administratorul** are un cod de recuperare de 16 caractere:
+
+1. La prima autentificare, programul îi arată codul, de scris pe hârtie. Codul
+   intră în folosință abia după ce confirmă că l-a notat.
+2. Dacă uită parola, apasă **Am uitat parola** în ecranul de autentificare, scrie
+   codul și își alege alta.
+3. Codul merge o singură dată. La următoarea intrare primește altul.
+
+Dacă hârtia s-a pierdut, un cod nou se face din **Administrare → Utilizatori →
+Codul meu de recuperare**, iar cel vechi încetează.
+
+În baza de date stă doar amprenta codului, ca la parole, iar cinci coduri greșite
+blochează recuperarea 5 minute. Cine are codul poate intra ca administrator, deci
+hârtia nu se ține lângă casă.
+
+> Dacă se pierd și parola, și codul, iar alt administrator nu există, contul nu se
+> mai poate recupera. Nu există o cheie a dezvoltatorului. Se recomandă doi
+> administratori în fiecare magazin, care își pot reseta parola unul altuia.
 
 ## Copii de siguranță
 

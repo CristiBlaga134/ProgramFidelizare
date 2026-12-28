@@ -25,6 +25,11 @@
 
                 <TextBlock Text="PAROLĂ" Style="{StaticResource FieldLabel}" Margin="0,16,0,4" />
                 <PasswordBox x:Name="PasswordBox" />
+                <Button Content="Am uitat parola" Style="{StaticResource GhostButton}"
+                        Margin="0,6,0,0" HorizontalAlignment="Right" Click="OnForgotPassword" />
+
+                <TextBlock x:Name="InfoText" Foreground="{StaticResource Success}" TextWrapping="Wrap"
+                           Margin="0,10,0,0" Visibility="Collapsed" />
 
                 <Border x:Name="ErrorBanner" Background="{StaticResource DangerSoft}"
                         CornerRadius="6" Padding="12,9" Margin="0,16,0,0" Visibility="Collapsed">

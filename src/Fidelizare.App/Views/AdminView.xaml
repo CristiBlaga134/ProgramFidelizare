@@ -547,7 +547,11 @@
                         <Button Content="Modifică" Style="{StaticResource SecondaryButton}"
                                 Margin="0,0,8,0" Click="OnEditUser" />
                         <Button Content="Resetează parola" Style="{StaticResource SecondaryButton}"
-                                Click="OnResetPassword" />
+                                Margin="0,0,8,0" Click="OnResetPassword" />
+                        <Button Content="Codul meu de recuperare" Style="{StaticResource SecondaryButton}"
+                                Click="OnRecoveryCode" />
+                        <TextBlock x:Name="RecoveryCodeStatus" Style="{StaticResource Caption}"
+                                   Margin="12,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </Grid>
             </TabItem>

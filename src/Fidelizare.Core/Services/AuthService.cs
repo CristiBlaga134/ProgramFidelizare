@@ -1,3 +1,4 @@
+using System.Globalization;
 using Fidelizare.Core.Abstractions;
 using Fidelizare.Core.Model;
 
@@ -184,6 +185,11 @@ public sealed class AuthService
 
         uow.Users.Update(user);
 
+        // Codul de recuperare ține de rolul de administrator: dacă rolul se ia, un
+        // cod rămas pe hârtie nu trebuie să redevină valabil la o repromovare.
+        if (losesAdmin)
+            ClearRecoveryCode(uow, user.Id);
+
         uow.Audit.Insert(new AuditEntry
         {
             OccurredAt = _clock.Now,
@@ -220,6 +226,10 @@ public sealed class AuthService
         user.MustChangePassword = true;
         uow.Users.Update(user);
 
+        // Parola se resetează și când contul nu mai e sigur, iar atunci nici codul
+        // vechi nu mai e. Titularul primește altul la următoarea autentificare.
+        ClearRecoveryCode(uow, user.Id);
+
         uow.Audit.Insert(new AuditEntry
         {
             OccurredAt = _clock.Now,
@@ -235,6 +245,155 @@ public sealed class AuthService
         _failedAttempts.Remove(user.Username);
         return OperationResult.Ok();
     }
+
+    // ------------------------------------------------------- Recuperarea parolei
+
+    private const string RecoveryKeyPrefix = "auth.recovery.";
+
+    /// <summary>
+    /// Încercările de cod se numără separat de cele de parolă: cine ajunge la
+    /// recuperare tocmai și-a greșit parola de câteva ori și nu trebuie să o
+    /// găsească deja blocată. Numele nu poate fi al unui cont, fiind sub 3 caractere.
+    /// </summary>
+    private const string RecoveryAttemptsKey = "#";
+
+    /// <summary>
+    /// Adevărat dacă utilizatorul este administrator și nu are încă un cod. Parolele
+    /// celorlalți le resetează administratorul, deci ei nu au nevoie de cod.
+    /// </summary>
+    public bool NeedsRecoveryCode(AppUser user) =>
+        user.CanConfigureProgram && GetRecoveryCodeDate(user.Id) is null;
+
+    /// <summary>Când a fost făcut codul de recuperare al contului, sau null dacă nu are unul.</summary>
+    public DateTime? GetRecoveryCodeDate(int userId)
+    {
+        using var uow = _factory.Create();
+        return ReadRecoveryCode(uow, userId)?.CreatedAt;
+    }
+
+    /// <summary>
+    /// Pune în folosință un cod de recuperare, după ce titularul a confirmat că l-a
+    /// notat. Se păstrează doar amprenta, ca la parole; codul vechi încetează.
+    ///
+    /// Parola se cere din nou: altfel, cine găsește programul deschis pe contul
+    /// administratorului și-ar putea face un cod cu care să intre oricând.
+    /// </summary>
+    public OperationResult SetRecoveryCode(int userId, string code, string password)
+    {
+        var normalized = RecoveryCode.Normalize(code);
+        if (normalized is null)
+            return OperationResult.Fail("Codul de recuperare nu are forma corectă.");
+
+        using var uow = _factory.Create();
+
+        var user = uow.Users.GetById(userId);
+        if (user is null)
+            return OperationResult.Fail("Contul nu a fost găsit.");
+
+        if (!user.IsActive || !user.CanConfigureProgram)
+            return OperationResult.Fail("Doar un administrator activ poate avea cod de recuperare.");
+
+        if (!PasswordHasher.Verify(password, user.PasswordHash, user.PasswordSalt, user.PasswordIterations))
+            return OperationResult.Fail("Parola este incorectă.");
+
+        var (hash, salt, iterations) = PasswordHasher.Create(normalized);
+        uow.Settings.Set(RecoveryKeyPrefix + user.Id, string.Join('|',
+            _clock.Now.ToString("O", CultureInfo.InvariantCulture),
+            iterations.ToString(CultureInfo.InvariantCulture),
+            salt,
+            hash));
+
+        uow.Audit.Insert(new AuditEntry
+        {
+            OccurredAt = _clock.Now,
+            UserId = user.Id,
+            UserName = user.Username,
+            Action = "RecoveryCodeCreated",
+            EntityType = "User",
+            EntityId = user.Id,
+            Details = "Cod de recuperare nou. Cel vechi, dacă exista, nu mai e valabil.",
+        });
+
+        uow.Commit();
+        return OperationResult.Ok();
+    }
+
+    /// <summary>
+    /// Pune o parolă nouă administratorului căruia îi aparține codul. Numele nu se
+    /// cere: codul e destul de lung ca să spună singur al cui este, iar cine a uitat
+    /// parola poate să fi uitat și cum și-a scris numele.
+    ///
+    /// Codul merge o singură dată. La următoarea autentificare se face altul.
+    /// </summary>
+    public OperationResult<AppUser> RecoverPassword(string code, string newPassword)
+    {
+        if (IsLockedOut(RecoveryAttemptsKey, out var remaining))
+            return OperationResult<AppUser>.Fail(
+                $"Prea multe coduri greșite. Mai încearcă peste {remaining.Minutes} min {remaining.Seconds} sec.");
+
+        var normalized = RecoveryCode.Normalize(code);
+        if (normalized is null)
+            return OperationResult<AppUser>.Fail(
+                $"Codul de recuperare are {RecoveryCode.Length} litere și cifre. Verifică dacă l-ai scris întreg; " +
+                "nu conține 0, O, 1 sau I.");
+
+        var strength = PasswordHasher.ValidateStrength(newPassword);
+        if (strength is not null)
+            return OperationResult<AppUser>.Fail(strength);
+
+        using var uow = _factory.Create();
+
+        var user = uow.Users.GetAll()
+            .Where(u => u.IsActive && u.CanConfigureProgram)
+            .FirstOrDefault(u => ReadRecoveryCode(uow, u.Id) is { } stored &&
+                                 PasswordHasher.Verify(normalized, stored.Hash, stored.Salt, stored.Iterations));
+
+        if (user is null)
+        {
+            RegisterFailure(RecoveryAttemptsKey);
+            return OperationResult<AppUser>.Fail("Codul de recuperare nu este corect sau a fost deja folosit.");
+        }
+
+        ApplyPassword(user, newPassword);
+        user.MustChangePassword = false;
+        uow.Users.Update(user);
+        ClearRecoveryCode(uow, user.Id);
+
+        uow.Audit.Insert(new AuditEntry
+        {
+            OccurredAt = _clock.Now,
+            UserId = user.Id,
+            UserName = user.Username,
+            Action = "PasswordRecovered",
+            EntityType = "User",
+            EntityId = user.Id,
+            Details = "Parolă nouă, pusă cu codul de recuperare.",
+        });
+
+        uow.Commit();
+
+        _failedAttempts.Remove(RecoveryAttemptsKey);
+        _failedAttempts.Remove(user.Username);
+        return OperationResult<AppUser>.Ok(user);
+    }
+
+    private static (DateTime CreatedAt, int Iterations, string Salt, string Hash)? ReadRecoveryCode(
+        IUnitOfWork uow, int userId)
+    {
+        var parts = uow.Settings.Get(RecoveryKeyPrefix + userId)?.Split('|');
+
+        if (parts is not { Length: 4 } ||
+            !DateTime.TryParse(parts[0], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var createdAt) ||
+            !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var iterations))
+        {
+            return null;
+        }
+
+        return (createdAt, iterations, parts[2], parts[3]);
+    }
+
+    private static void ClearRecoveryCode(IUnitOfWork uow, int userId) =>
+        uow.Settings.Set(RecoveryKeyPrefix + userId, string.Empty);
 
     private static void ApplyPassword(AppUser user, string password)
     {

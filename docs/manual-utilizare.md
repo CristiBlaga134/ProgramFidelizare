@@ -21,9 +21,9 @@ Spațiile și diacriticele sunt permise.
 
 Parola trebuie să aibă cel puțin 8 caractere, cu cel puțin o literă și o cifră.
 
-> **Important:** nu există nicio cale de recuperare a parolei din afara
-> programului. Păstreaz-o într-un loc sigur. Dacă se pierde parola unui casier,
-> administratorul o poate reseta; dacă se pierde parola administratorului, nu.
+> **Important:** la prima autentificare, administratorul primește un **cod de
+> recuperare**. Scrieți-l pe hârtie și păstrați-l într-un loc sigur: este calea
+> prin care își poate pune altă parolă dacă o uită. Vedeți „Parole uitate”, mai jos.
 
 ### Pasul 2 — conturile personalului
 
@@ -93,9 +93,33 @@ Ce vede fiecare rol în meniul din stânga:
 | **Responsabil** | În plus: Administrare — fără filele Utilizatori și Sistem |
 | **Administrator** | Tot, inclusiv conturile și copiile de siguranță |
 
-Când administratorul resetează parola cuiva, acea persoană este obligată să își
-aleagă o parolă proprie la următoarea intrare — astfel parola stabilită de
-altcineva nu rămâne în folosință.
+### Parole uitate
+
+**Casierul sau responsabilul** se adresează administratorului, care deschide
+Administrare → Utilizatori, alege contul și apasă **Resetează parola**. La
+următoarea intrare, persoana este obligată să își aleagă o parolă proprie, ca
+parola stabilită de altcineva să nu rămână în folosință.
+
+**Administratorul** folosește codul de recuperare:
+
+1. În ecranul de autentificare apasă **Am uitat parola**.
+2. Scrie codul de 16 caractere și parola nouă. Cratimele și literele mici sau
+   mari nu contează.
+3. Intră cu parola nouă. Codul folosit nu mai merge, iar programul arată altul,
+   care trebuie notat în locul lui.
+
+Codul apare la prima autentificare a administratorului și intră în folosință abia
+după **Am notat codul → Folosește acest cod**. Cu **Mai târziu**, programul îl
+propune din nou la următoarea intrare. Dacă hârtia s-a pierdut, se face un cod nou
+din **Administrare → Utilizatori → Codul meu de recuperare**; cel vechi încetează.
+
+> **Cine are codul poate intra ca administrator.** Nu îl țineți lângă casă și nici
+> într-un fișier pe calculatorul din magazin.
+>
+> Dacă se pierd și parola, și codul, iar alt administrator nu există, contul nu se
+> mai poate recupera. De aceea este bine să existe **doi administratori**, de
+> exemplu patronul și cine se ocupă de program: fiecare îi poate reseta celuilalt
+> parola.
 
 ---
 
@@ -511,6 +535,10 @@ trei niveluri, catalogul implicit de șase recompense și regulile implicite.
 ---
 
 ## 8. Întrebări frecvente
+
+**Am uitat parola.**
+Casierul și responsabilul cer una nouă administratorului. Administratorul apasă
+„Am uitat parola” în ecranul de autentificare și folosește codul de recuperare.
 
 **Clientul și-a uitat cardul.**
 Căutați-l după telefon sau după nume.

@@ -73,7 +73,7 @@
                     </Grid>
 
                     <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
-                               Text="Minimum 8 caractere, cu cel puțin o literă și o cifră. Nu există cale de recuperare din afara programului — păstreaz-o în siguranță." />
+                               Text="Minimum 8 caractere, cu cel puțin o literă și o cifră. La prima autentificare primești un cod de recuperare, pentru cazul în care o uiți." />
                 </StackPanel>
             </ScrollViewer>
 

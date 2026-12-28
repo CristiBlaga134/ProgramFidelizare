@@ -385,6 +385,29 @@ identic la toate magazinele. Primul administrator se creează la prima pornire.
 încercare de ghicire în sesiunea curentă, nu să lase un casier blocat după o
 repornire.
 
+**Recuperarea parolei** funcționează fără internet, deci fără e-mail: fiecare
+administrator are un cod de 16 caractere, scris pe hârtie. Alfabetul are 32 de
+semne, fără 0, O, 1 și I, adică 80 de biți, prea mult pentru ghicit chiar și cu o
+copie a bazei de date în mână.
+
+- Se păstrează doar amprenta PBKDF2, ca la parole. Codul se vede o singură dată și
+  devine activ abia după ce titularul confirmă că l-a notat.
+- Merge o singură dată. Se anulează și când contul își pierde rolul de
+  administrator sau când alt administrator îi resetează parola.
+- Un cod nou din Administrare cere parola, ca un program lăsat deschis să nu
+  ajungă o cale permanentă de intrare.
+- Cinci coduri greșite blochează recuperarea 5 minute, separat de blocarea la
+  autentificare: cine ajunge aici tocmai și-a greșit parola de câteva ori.
+- Casierii și responsabilii nu au cod. Parola le-o resetează administratorul.
+
+Amprenta stă în tabelul `Settings` (`auth.recovery.<id>`), nu într-o coloană nouă
+din `Users`. Nu e locul cel mai firesc, dar structura bazei rămâne neschimbată:
+o casă din rețea rămasă pe versiunea veche pornește în continuare, iar magazinul
+se poate întoarce la versiunea anterioară fără să restaureze o copie.
+
+Nu există o cheie a dezvoltatorului care să deschidă orice cont. Ar fi aceeași
+problemă ca parola implicită: cine o află intră la toate magazinele.
+
 **Jurnalul de audit** reține corecțiile de puncte, anulările, modificările de
 reguli și operațiunile pe conturi, cu autorul și valorile de dinainte și de după.
 
@@ -479,7 +502,7 @@ greșeala s-ar vedea abia în raportul de la sfârșitul zilei.
 
 ## 7. Testarea
 
-135 de teste automate, concentrate acolo unde greșelile ar costa bani:
+154 de teste automate, concentrate acolo unde greșelile ar costa bani:
 
 - rotunjirea punctelor și aplicarea multiplicatorului de nivel;
 - încadrarea pe niveluri, la limitele pragurilor;
@@ -493,6 +516,8 @@ greșeala s-ar vedea abia în raportul de la sfârșitul zilei.
 - raportul filtrat pe utilizator, pentru ecranul casierului;
 - actualizările: citirea versiunii publicate, compararea versiunilor, amprenta,
   copia dinaintea migrării;
+- recuperarea parolei: codul folosit o singură dată, anularea lui, blocarea după
+  coduri greșite;
 - fereastra aniversară, inclusiv trecerea peste 31 decembrie și 29 februarie în
   anii nebisecți;
 - căutarea cu diacritice;

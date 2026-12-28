@@ -27,6 +27,7 @@ public partial class LoginWindow : Window
     private void OnLogin(object sender, RoutedEventArgs e)
     {
         ErrorBanner.Visibility = Visibility.Collapsed;
+        InfoText.Visibility = Visibility.Collapsed;
 
         var services = AppServices.Current;
         var result = services.Auth.Login(UsernameBox.Text, PasswordBox.Password);
@@ -60,8 +61,33 @@ public partial class LoginWindow : Window
 
             services.RefreshCurrentUser();
         }
+        else if (services.Auth.NeedsRecoveryCode(user))
+        {
+            // Acum e singurul moment în care parola e la îndemână, deci codul se
+            // poate face fără să fie cerută din nou. Cine alege „Mai târziu” intră
+            // în program și este întrebat iar data viitoare.
+            new RecoveryCodeWindow(user, PasswordBox.Password) { Owner = this }.ShowDialog();
+        }
 
         DialogResult = true;
+    }
+
+    private void OnForgotPassword(object sender, RoutedEventArgs e)
+    {
+        ErrorBanner.Visibility = Visibility.Collapsed;
+        InfoText.Visibility = Visibility.Collapsed;
+
+        var recover = new RecoverPasswordWindow { Owner = this };
+
+        if (recover.ShowDialog() != true)
+            return;
+
+        UsernameBox.Text = recover.RecoveredUsername;
+        PasswordBox.Clear();
+        PasswordBox.Focus();
+
+        InfoText.Text = $"Parola pentru {recover.RecoveredUsername} a fost schimbată. Intră cu parola nouă.";
+        InfoText.Visibility = Visibility.Visible;
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => DialogResult = false;
