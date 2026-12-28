@@ -51,13 +51,13 @@ public sealed class LoyaltyRules
     public int MinimumRedeemablePoints { get; set; } = 100;
 
     /// <summary>
-    /// Cate minute are casierul la dispozitie ca sa isi anuleze singur o recompensa
-    /// tocmai acordata, fara sa cheme responsabilul.
+    /// Câte minute are casierul la dispoziție ca să își anuleze singur ultimul bon,
+    /// cu tot cu reducerea folosită pe el, fără să cheme responsabilul.
     ///
-    /// Exista pentru greseala de acum zece secunde: recompensa gresita aleasa din
-    /// lista, cu clientul inca la casa. Dincolo de acest interval anularea ramane
-    /// o operatiune de responsabil, fiindca nu mai este o corectura pe loc, ci o
-    /// modificare a unui istoric inchis. Zero dezactiveaza complet posibilitatea.
+    /// Există pentru greșeala de acum zece secunde: o sumă tastată greșit, cu clientul
+    /// încă la casă. Dincolo de acest interval anularea rămâne o operațiune de
+    /// responsabil, fiindcă nu mai este o corectură pe loc, ci o modificare a unui
+    /// istoric închis. Zero dezactivează complet posibilitatea.
     /// </summary>
     public int SelfVoidMinutes { get; set; } = 10;
 
@@ -183,7 +183,7 @@ public sealed class LoyaltyRules
         if (MinimumRedeemablePoints < 0)
             errors.Add("Pragul minim de revendicare nu poate fi negativ.");
         if (SelfVoidMinutes is < 0 or > 120)
-            errors.Add("Intervalul de anulare de catre casier trebuie sa fie intre 0 si 120 de minute.");
+            errors.Add("Intervalul în care casierul își poate anula ultimul bon trebuie să fie între 0 și 120 de minute.");
         if (PointsValidityMonths < 0 || PointsValidityMonths > 240)
             errors.Add("Valabilitatea punctelor trebuie să fie între 0 și 240 de luni.");
         if (ExpiryWarningDays < 0 || ExpiryWarningDays > 365)

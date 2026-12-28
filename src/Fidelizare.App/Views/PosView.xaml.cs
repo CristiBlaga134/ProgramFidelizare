@@ -15,6 +15,7 @@ public partial class PosView : UserControl, IRefreshable
 {
     private readonly PosViewModel _model = new();
     private readonly CustomFieldsEditor _requiredFields;
+    private readonly DispatcherTimer _undoTimer = new() { Interval = TimeSpan.FromSeconds(20) };
 
     public PosView()
     {
@@ -31,12 +32,31 @@ public partial class PosView : UserControl, IRefreshable
 
         // Cursorul stă mereu unde urmează să se scrie, ca lucrul să meargă fără mouse.
         Loaded += (_, _) => FocusStep();
+
+        // „Am greșit” dispare singur când îi trece vremea, chiar dacă nimeni nu
+        // atinge programul între timp.
+        _undoTimer.Tick += (_, _) => RefreshUndoableQuietly();
+        Loaded += (_, _) => _undoTimer.Start();
+        Unloaded += (_, _) => _undoTimer.Stop();
+    }
+
+    private void RefreshUndoableQuietly()
+    {
+        try
+        {
+            _model.RefreshUndoable();
+        }
+        catch (Exception)
+        {
+            // O bază de date ocupată o clipă nu trebuie să scoată un mesaj la casă.
+        }
     }
 
     public void Refresh()
     {
         _model.ReloadRules();
         _model.ReloadCustomer();
+        _model.RefreshUndoable();
         FocusStep();
     }
 
@@ -119,12 +139,28 @@ public partial class PosView : UserControl, IRefreshable
             _model.ContinueWithNewCustomer(dialog.SavedCustomer);
     }
 
+    private void OnChangeContact(object sender, RoutedEventArgs e)
+    {
+        if (_model.Summary is null)
+            return;
+
+        var dialog = new ContactWindow(_model.Summary.Customer) { Owner = Window.GetWindow(this) };
+
+        if (dialog.ShowDialog() == true)
+            _model.ReloadCustomer();
+
+        FocusStep();
+    }
+
     private void OnReturn(object sender, RoutedEventArgs e)
     {
         var dialog = new ReturnWindow(customer: _model.Summary?.Customer) { Owner = Window.GetWindow(this) };
 
         if (dialog.ShowDialog() == true)
+        {
             _model.ReloadCustomer();
+            _model.RefreshUndoable();
+        }
 
         FocusStep();
     }

@@ -56,6 +56,22 @@ public sealed class RewardOffer
     public int PointsToNext { get; init; }
 }
 
+/// <summary>
+/// Ultima operațiune a unui operator la casă, cât timp o mai poate anula singur: un
+/// bon, eventual cu reducerea folosită pe el, sau un produs gratuit dat fără bon.
+/// </summary>
+public sealed class UndoableSale
+{
+    public required Customer Customer { get; init; }
+
+    /// <summary>Null dacă s-a dat doar un produs gratuit.</summary>
+    public Purchase? Purchase { get; init; }
+
+    public Redemption? Redemption { get; init; }
+
+    public DateTime OccurredAt => Purchase?.OccurredAt ?? Redemption!.OccurredAt;
+}
+
 /// <summary>Un client deja înscris cu același telefon sau e-mail.</summary>
 public sealed record ExistingCustomer(Customer Customer, bool SamePhone);
 
@@ -131,6 +147,9 @@ public sealed class LoyaltyService
 
     public OperationResult SaveRules(LoyaltyRules rules, AppUser actor)
     {
+        if (!actor.CanConfigureProgram)
+            return OperationResult.Fail("Doar administratorul poate schimba regulile programului.");
+
         var errors = rules.Validate();
         if (errors.Count > 0)
             return OperationResult.Fail(string.Join(Environment.NewLine, errors));
@@ -282,8 +301,52 @@ public sealed class LoyaltyService
         return OperationResult<Customer>.Ok(customer);
     }
 
+    /// <summary>
+    /// Schimbă telefonul sau e-mailul clientului aflat la casă. Este singura modificare
+    /// pe care o poate face casierul: clientul și-a schimbat numărul, iar fără el nu
+    /// mai poate fi găsit data viitoare. Ce era și ce a devenit rămâne în jurnal.
+    /// </summary>
+    public OperationResult<Customer> UpdateContact(int customerId, string? phone, string? email, AppUser actor)
+    {
+        if (string.IsNullOrWhiteSpace(phone) && string.IsNullOrWhiteSpace(email))
+            return OperationResult<Customer>.Fail("Trebuie să rămână cel puțin telefonul sau e-mailul.");
+
+        using var uow = _factory.Create();
+
+        var before = uow.Customers.GetById(customerId);
+        var customer = uow.Customers.GetById(customerId);
+
+        if (before is null || customer is null)
+            return OperationResult<Customer>.Fail("Clientul nu a fost găsit.");
+
+        if (!customer.IsActive)
+            return OperationResult<Customer>.Fail("Contul este dezactivat. Cheamă responsabilul.");
+
+        // Un text fără cifre ar deveni „fără telefon” la normalizare, pe tăcute.
+        if (!string.IsNullOrWhiteSpace(phone) && NormalizePhone(phone).Length == 0)
+            return OperationResult<Customer>.Fail("Numărul de telefon nu pare valid.");
+
+        customer.Phone = NormalizePhoneOrNull(phone);
+        customer.Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+
+        if (ValidateCustomer(customer) is { } error)
+            return OperationResult<Customer>.Fail(error);
+
+        if (customer.Phone is not null && uow.Customers.PhoneExists(customer.Phone, customer.Id))
+            return OperationResult<Customer>.Fail("Numărul de telefon este folosit de alt client.");
+
+        uow.Customers.Update(customer);
+        WriteAudit(uow, actor, "CustomerUpdated", "Customer", customer.Id, DescribeCustomerChanges(before, customer));
+
+        uow.Commit();
+        return OperationResult<Customer>.Ok(customer);
+    }
+
     public OperationResult UpdateCustomer(Customer customer, AppUser actor)
     {
+        if (!actor.CanManagePoints)
+            return OperationResult.Fail("Modificarea datelor unui client necesită drepturi de responsabil.");
+
         var validation = ValidateCustomer(customer);
         if (validation is not null)
             return OperationResult.Fail(validation);
@@ -533,6 +596,10 @@ public sealed class LoyaltyService
 
         purchase.Id = uow.Purchases.Insert(purchase);
 
+        // Fără legătura aceasta, anularea bonului nu ar ști ce puncte să întoarcă.
+        if (redemption is not null)
+            uow.Points.LinkTransactionToPurchase(redemption.PointTransactionId, purchase.Id);
+
         if (points > 0)
         {
             GrantPoints(
@@ -567,8 +634,9 @@ public sealed class LoyaltyService
     }
 
     /// <summary>
-    /// Anulează o vânzare și retrage punctele acordate. Dacă între timp clientul a
-    /// cheltuit o parte din ele, se retrag din loturile rămase, în ordinea expirării.
+    /// Anulează o vânzare și retrage punctele acordate. Punctele plătite pentru
+    /// reducerea de pe același bon se întorc la client. Dacă între timp clientul a
+    /// cheltuit punctele primite, se retrag din loturile rămase, în ordinea expirării.
     /// Dacă nici acestea nu ajung, soldul coboară la zero și diferența rămasă se
     /// consemnează — nu se lasă un sold negativ, care ar bloca clientul la casă.
     /// </summary>
@@ -589,24 +657,7 @@ public sealed class LoyaltyService
         if (purchase.IsVoided)
             return OperationResult.Fail("Vânzarea este deja anulată.");
 
-        var now = _clock.Now;
-
-        // Punctele retrase deja prin retururi parțiale nu se mai retrag o dată.
-        var toReverse = Math.Max(0, purchase.PointsEarned - purchase.PointsReturned);
-
-        var shortfall = RetractPurchasePoints(
-            uow, purchase, toReverse, PointTransactionType.ReversalOfEarning,
-            $"Anulare vânzare din {purchase.OccurredAt:dd.MM.yyyy}: {reason.Trim()}", actor, now);
-
-        purchase.IsVoided = true;
-        purchase.VoidedAt = now;
-        purchase.VoidReason = reason.Trim();
-        uow.Purchases.Update(purchase);
-
-        WriteAudit(uow, actor, "PurchaseVoided", "Purchase", purchase.Id,
-            $"Net {purchase.NetAmount:0.##} lei, {toReverse} puncte retrase" +
-            (shortfall > 0 ? $" (lipsă {shortfall})" : "") + $". Motiv: {reason.Trim()}");
-
+        var shortfall = VoidSale(uow, purchase, reason.Trim(), actor);
         uow.Commit();
 
         return shortfall > 0
@@ -614,6 +665,121 @@ public sealed class LoyaltyService
                 $"Vânzarea a fost anulată, dar {shortfall} puncte fuseseră deja consumate și nu au putut fi retrase. " +
                 "Soldul clientului a fost adus la zero.")
             : OperationResult.Ok();
+    }
+
+    /// <summary>
+    /// Desface un bon în tranzacția apelantului, cu tot cu recompensa folosită pe el.
+    /// Întoarce câte puncte nu au mai putut fi retrase.
+    /// </summary>
+    private int VoidSale(IUnitOfWork uow, Purchase purchase, string reason, AppUser actor)
+    {
+        var now = _clock.Now;
+
+        // Întâi se întorc punctele folosite, apoi se retrag cele primite: în ordinea
+        // inversă, un client cu soldul golit de recompensă ar părea că nu are de unde.
+        if (uow.Redemptions.GetForPurchase(purchase.Id) is { } redemption)
+            RestoreRedemption(uow, redemption, reason, actor, now);
+
+        // Punctele retrase deja prin retururi parțiale nu se mai retrag o dată.
+        var toReverse = Math.Max(0, purchase.PointsEarned - purchase.PointsReturned);
+
+        var shortfall = RetractPurchasePoints(
+            uow, purchase, toReverse, PointTransactionType.ReversalOfEarning,
+            $"Anulare vânzare din {purchase.OccurredAt:dd.MM.yyyy}: {reason}", actor, now);
+
+        purchase.IsVoided = true;
+        purchase.VoidedAt = now;
+        purchase.VoidReason = reason;
+        uow.Purchases.Update(purchase);
+
+        WriteAudit(uow, actor, "PurchaseVoided", "Purchase", purchase.Id,
+            $"Net {purchase.NetAmount:0.##} lei, {toReverse} puncte retrase" +
+            (shortfall > 0 ? $" (lipsă {shortfall})" : "") + $". Motiv: {reason}");
+
+        return shortfall;
+    }
+
+    // ------------------------------------------------------------ „Am greșit”
+
+    private const string UndoReason = "Greșeală la casă, corectată pe loc";
+
+    /// <summary>
+    /// Ultima operațiune a operatorului, dacă o mai poate anula singur. Null dacă a
+    /// trecut intervalul, dacă ultima a fost deja anulată sau dacă s-a făcut retur pe
+    /// ea: „Am greșit” desface un singur pas, nu umblă prin istoric.
+    /// </summary>
+    public UndoableSale? GetUndoableSale(AppUser actor)
+    {
+        using var uow = _factory.Create();
+        return FindUndoableSale(uow, actor);
+    }
+
+    private UndoableSale? FindUndoableSale(IUnitOfWork uow, AppUser actor)
+    {
+        var minutes = LoyaltyRules.Load(uow.Settings).SelfVoidMinutes;
+        if (minutes <= 0)
+            return null;
+
+        var now = _clock.Now;
+        var from = now.AddMinutes(-minutes);
+        var to = now.AddMinutes(1);
+
+        var purchase = uow.Purchases.GetBetween(from, to)
+            .LastOrDefault(p => p.RecordedByUserId == actor.Id);
+
+        // Produsele date fără bon. Recompensele de pe un bon se anulează odată cu el.
+        var gift = uow.Redemptions.GetBetween(from, to)
+            .LastOrDefault(r => r.UserId == actor.Id &&
+                                uow.Points.GetPurchaseOfTransaction(r.PointTransactionId) is null);
+
+        if (gift is not null && (purchase is null || gift.OccurredAt > purchase.OccurredAt))
+        {
+            return !gift.IsVoided && uow.Customers.GetById(gift.CustomerId) is { } giftCustomer
+                ? new UndoableSale { Customer = giftCustomer, Redemption = gift }
+                : null;
+        }
+
+        if (purchase is null || purchase.IsVoided || purchase.HasReturns ||
+            uow.Customers.GetById(purchase.CustomerId) is not { } customer)
+        {
+            return null;
+        }
+
+        return new UndoableSale
+        {
+            Customer = customer,
+            Purchase = purchase,
+            Redemption = uow.Redemptions.GetForPurchase(purchase.Id),
+        };
+    }
+
+    /// <summary>
+    /// Anulează ultima operațiune a operatorului, exact cea arătată pe ecran. Dacă
+    /// între timp a trecut intervalul sau s-a înregistrat altceva, nu anulează nimic.
+    /// </summary>
+    public OperationResult<CustomerSummary> UndoSale(UndoableSale shown, AppUser actor)
+    {
+        using var uow = _factory.Create();
+
+        var current = FindUndoableSale(uow, actor);
+
+        if (current is null ||
+            current.Purchase?.Id != shown.Purchase?.Id ||
+            current.Redemption?.Id != shown.Redemption?.Id)
+        {
+            return OperationResult<CustomerSummary>.Fail(
+                "Operațiunea nu se mai poate anula de la casă. Cheamă responsabilul.");
+        }
+
+        if (current.Purchase is not null)
+            VoidSale(uow, current.Purchase, UndoReason, actor);
+        else
+            RestoreRedemption(uow, current.Redemption!, UndoReason, actor, _clock.Now);
+
+        var summary = BuildSummary(uow, current.Customer.Id)!;
+        uow.Commit();
+
+        return OperationResult<CustomerSummary>.Ok(summary);
     }
 
     // ---------------------------------------------------------------- Retururi
@@ -939,7 +1105,29 @@ public sealed class LoyaltyService
                     $"Au trecut mai mult de {rules.SelfVoidMinutes} minute de la acordare. " +
                     "Anularea trebuie făcută de un responsabil.");
             }
+
+            // Punctele întoarse, cu reducerea rămasă pe bon, ar fi o reducere gratuită.
+            if (uow.Points.GetPurchaseOfTransaction(redemption.PointTransactionId) is { } purchaseId &&
+                uow.Purchases.GetById(purchaseId) is { IsVoided: false })
+            {
+                return OperationResult.Fail("Recompensa ține de un bon. Se anulează bonul, nu doar recompensa.");
+            }
         }
+
+        var (restored, lost) = RestoreRedemption(uow, redemption, reason.Trim(), actor, now);
+        uow.Commit();
+
+        return lost > 0
+            ? OperationResult.Fail(
+                $"Recompensa a fost anulată și s-au restituit {restored} puncte. " +
+                $"Restul de {lost} puncte aveau valabilitatea expirată și nu au putut fi restituite.")
+            : OperationResult.Ok();
+    }
+
+    /// <summary>Întoarce punctele unei recompense în loturile lor, în tranzacția apelantului.</summary>
+    private (int Restored, int Lost) RestoreRedemption(
+        IUnitOfWork uow, Redemption redemption, string reason, AppUser actor, DateTime now)
+    {
         var restored = 0;
         var lost = 0;
 
@@ -965,7 +1153,7 @@ public sealed class LoyaltyService
 
         if (restored > 0)
         {
-            var note = $"Anulare recompensă „{redemption.RewardName}”: {reason.Trim()}";
+            var note = $"Anulare recompensă „{redemption.RewardName}”: {reason}";
             if (lost > 0)
                 note += $" ({lost} puncte nu s-au restituit, valabilitatea lor expirase)";
 
@@ -985,20 +1173,14 @@ public sealed class LoyaltyService
 
         redemption.IsVoided = true;
         redemption.VoidedAt = now;
-        redemption.VoidReason = reason.Trim();
+        redemption.VoidReason = reason;
         uow.Redemptions.Update(redemption);
 
         WriteAudit(uow, actor, "RedemptionVoided", "Redemption", redemption.Id,
             $"{redemption.RewardName}, {restored} puncte restituite" +
-            (lost > 0 ? $", {lost} expirate" : "") + $". Motiv: {reason.Trim()}");
+            (lost > 0 ? $", {lost} expirate" : "") + $". Motiv: {reason}");
 
-        uow.Commit();
-
-        return lost > 0
-            ? OperationResult.Fail(
-                $"Recompensa a fost anulată și s-au restituit {restored} puncte. " +
-                $"Restul de {lost} puncte aveau valabilitatea expirată și nu au putut fi restituite.")
-            : OperationResult.Ok();
+        return (restored, lost);
     }
 
     // ----------------------------------------------------- Corecții și bonusuri
@@ -1555,6 +1737,7 @@ public sealed class LoyaltyService
         Compare("Prag minim bon", before.MinPurchaseForPoints, after.MinPurchaseForPoints);
         Compare("Valoare punct", before.PointValueLei, after.PointValueLei);
         Compare("Prag revendicare", before.MinimumRedeemablePoints, after.MinimumRedeemablePoints);
+        Compare("Casierul își anulează ultimul bon (minute)", before.SelfVoidMinutes, after.SelfVoidMinutes);
         Compare("Valabilitate puncte", before.PointsValidityMonths, after.PointsValidityMonths);
         Compare("Avertizare expirare", before.ExpiryWarningDays, after.ExpiryWarningDays);
         Compare("Bonus înscriere", before.WelcomeBonusPoints, after.WelcomeBonusPoints);

@@ -318,9 +318,20 @@ returul nu mai depinde de el: se alege din lista bonurilor clientului.
 Legătura cu casa de marcat rămâne manuală și nu poate fi ascunsă, deci ecranul
 amintește că reducerea trebuie trecută **și** acolo.
 
-`VoidRedemption` îi permite în continuare casierului să își anuleze propria recompensă
-în intervalul `SelfVoidMinutes`, dar ecranul de casă nu mai are un buton pentru asta,
-iar setarea este ascunsă din Reguli: alegerea se schimbă liber până la înregistrare.
+**„Am greșit” desface un singur pas** (`GetUndoableSale`, `UndoSale`): ultima operațiune
+a operatorului, în intervalul `SelfVoidMinutes` (implicit 10 minute). După ce a fost
+anulată, bonul de dinaintea ei nu devine și el anulabil, altfel butonul ar fi o cale de a
+umbla prin istoric fără supraveghere. Dreptul se citește din baza de date, nu din
+memoria ecranului, deci merge și după repornirea programului. La apăsare se verifică din
+nou că ultima operațiune este tot cea arătată: același cont poate lucra pe două case.
+Bonul anulat revine completat pe ecran, fiindcă de obicei e greșită o singură cifră.
+
+**Recompensa este legată de bonul ei** prin `PointTransactions.PurchaseId`, pe mișcarea
+care a consumat punctele. Coloana exista deja, deci structura bazei nu s-a schimbat.
+Anularea bonului, de către casier sau responsabil, întoarce singură și punctele
+folosite. Casierul nu poate anula doar recompensa de pe un bon valabil: ar rămâne o
+reducere neplătită. Recompensele acordate înainte de versiunea 1.3 nu au legătura și se
+anulează separat.
 
 ## 4c. Schimbul de date
 
@@ -425,6 +436,12 @@ se poate întoarce la versiunea anterioară fără să restaureze o copie.
 Nu există o cheie a dezvoltatorului care să deschidă orice cont. Ar fi aceeași
 problemă ca parola implicită: cine o află intră la toate magazinele.
 
+**Rolurile** se verifică în servicii, nu doar în meniuri: `SaveRules` cere administrator,
+`UpdateCustomer` cere responsabil, iar casierul poate schimba doar telefonul și e-mailul
+(`UpdateContact`). Excepție fac nivelurile, câmpurile proprii și logo-ul, pe care filele
+din Administrare le scriu direct; pentru responsabil, filele acelea se scot din ecran, nu
+se ascund.
+
 **Jurnalul de audit** reține corecțiile de puncte, anulările, modificările de
 reguli și operațiunile pe conturi, cu autorul și valorile de dinainte și de după.
 
@@ -519,18 +536,22 @@ greșeala s-ar vedea abia în raportul de la sfârșitul zilei.
 
 ## 7. Testarea
 
-182 de teste automate, concentrate acolo unde greșelile ar costa bani:
+202 de teste automate, concentrate acolo unde greșelile ar costa bani:
 
 - rotunjirea punctelor și aplicarea multiplicatorului de nivel;
 - încadrarea pe niveluri, la limitele pragurilor;
 - expirarea și **ordinea de consum a loturilor**;
 - anularea cumpărărilor, inclusiv cazul în care punctele au fost deja cheltuite;
 - anularea recompenselor și restituirea în loturile originale;
+- „Am greșit”: soldul revine exact la ce era, doar ultimul bon, doar al operatorului,
+  doar în interval;
 - retururile parțiale: calculul proporțional, retururile succesive pe același bon,
   efectul asupra nivelului și anularea după un retur;
 - copiile de siguranță: conținutul complet, o copie pe zi, ștergerea celor vechi;
 - anonimizarea și exportul datelor unui client, inclusiv curățarea jurnalului;
-- raportul filtrat pe utilizator, pentru ecranul casierului;
+- rolurile: ce refuză serviciile casierului și responsabilului, schimbarea telefonului
+  de la casă;
+- raportul filtrat pe utilizator;
 - actualizările: citirea versiunii publicate, compararea versiunilor, amprenta,
   copia dinaintea migrării;
 - recuperarea parolei: codul folosit o singură dată, anularea lui, blocarea după
@@ -571,7 +592,9 @@ Le enumăr ca să fie clar că lipsesc din alegere, nu din scăpare:
 - **Fără SMS sau e-mail către clienți.** Ar necesita servicii externe,
   abonamente și conformare la reguli de comunicare comercială — adică exact
   contrariul unui program autonom.
-- **Fără permisiuni configurabile pe rol.** Cele trei roluri sunt fixe. Pentru un
+- **Fără permisiuni configurabile pe rol.** Cele trei roluri sunt fixe: casierul
+  servește, responsabilul supraveghează (`CanManagePoints`), administratorul
+  configurează (`CanConfigureProgram`). Pentru un
   magazin cu câțiva angajați, o matrice de permisiuni ar fi mai ușor de configurat
   greșit decât de folosit.
 - **Fără sincronizare între magazine.** Vezi limitarea de la secțiunea 4.

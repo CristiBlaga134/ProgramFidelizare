@@ -220,6 +220,23 @@ internal sealed class PointsRepository : RepositoryBase, IPointsRepository
         return ExecuteInsert(command);
     }
 
+    public void LinkTransactionToPurchase(int transactionId, int purchaseId)
+    {
+        using var command = Command("UPDATE PointTransactions SET PurchaseId = @purchase WHERE Id = @id;");
+        command.With("@purchase", purchaseId);
+        command.With("@id", transactionId);
+        command.ExecuteNonQuery();
+    }
+
+    public int? GetPurchaseOfTransaction(int transactionId)
+    {
+        using var command = Command("SELECT IFNULL(PurchaseId, 0) FROM PointTransactions WHERE Id = @id;");
+        command.With("@id", transactionId);
+
+        var purchaseId = ScalarInt(command);
+        return purchaseId == 0 ? null : purchaseId;
+    }
+
     public IReadOnlyList<PointTransaction> GetTransactions(int customerId, int take = 200)
     {
         using var command = Command($"""

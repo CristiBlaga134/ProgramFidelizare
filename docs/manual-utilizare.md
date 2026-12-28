@@ -64,9 +64,13 @@ această informație nu ar valora nimic.
 
 | Rol | Ce poate face |
 |---|---|
-| **Casier** | Caută clienți, îi înscrie, înregistrează vânzări, acordă recompense, face retururi. |
-| **Responsabil** | În plus: corecții de puncte, anulări de vânzări și recompense, rapoartele întregului magazin, catalogul de recompense, exportul datelor unui client. |
-| **Administrator** | În plus: regulile programului, nivelurile, conturile personalului, copiile de siguranță, anonimizarea clienților. |
+| **Casier** | Caută și înscrie clienți, înregistrează vânzări cu sau fără reducere, face retururi, își anulează ultimul bon, schimbă telefonul sau e-mailul unui client. |
+| **Responsabil** | În plus: lista și fișa clienților, rapoartele, corecții de puncte, anularea oricărui bon, recompensele, campaniile, exportul datelor unui client. |
+| **Administrator** | În plus: regulile, nivelurile, câmpurile de client, identitatea, conturile personalului, copiile de siguranță, importul și exportul, anonimizarea clienților. |
+
+Regula din spate: **casierul** servește, **responsabilul** corectează și supraveghează,
+**administratorul** configurează. O regulă schimbată din greșeală atinge toți clienții,
+de aceea este doar la administrator.
 
 Conturile se creează **oricând**, nu doar la prima pornire. Aveți trei drumuri
 către ele:
@@ -89,9 +93,9 @@ Ce vede fiecare rol în meniul din stânga:
 
 | Rol | Meniu |
 |---|---|
-| **Casier** | Casă, Clienți, Rapoarte (doar vânzările proprii) |
-| **Responsabil** | În plus: Administrare — fără filele Utilizatori și Sistem |
-| **Administrator** | Tot, inclusiv conturile și copiile de siguranță |
+| **Casier** | Niciun meniu: lucrează doar pe ecranul Casă |
+| **Responsabil** | Casă, Clienți, Rapoarte, Administrare — doar filele Recompense și Campanii |
+| **Administrator** | Tot |
 
 ### Parole uitate
 
@@ -171,14 +175,31 @@ Câteva lucruri bune de știut:
 
 - **Clientul s-a răzgândit și pleacă.** Apăsați **Alt client**. Nu s-au scăzut puncte
   și nu rămâne nimic pe ecran pentru cel de după el.
+- **Clientul și-a schimbat numărul?** Apăsați **Schimbă telefonul sau e-mailul**, sub
+  numele lui. Restul datelor le modifică responsabilul.
 - **Banda verde** apare în preajma zilei de naștere. **Dă punctele** acordă bonusul,
   o singură dată pe an.
 - **Textul portocaliu** spune că expiră puncte în curând. Spuneți-i clientului.
 - **Un produs gratuit, fără cumpărături:** alegeți produsul, lăsați totalul gol și
   apăsați **Dă doar produsul**.
-- **Ați înregistrat greșit?** De la înregistrare încolo, corectura o face
-  responsabilul, din fișa clientului. Dacă bonul avea o reducere din puncte, anulează
-  și cumpărarea, și recompensa.
+
+### „Am greșit”
+
+Ați scris 2500 în loc de 250, sau ați uitat reducerea? După înregistrare, jos apare
+**ultimul bon** făcut de dumneavoastră, cu butonul **Am greșit**.
+
+1. Apăsați **Am greșit** și confirmați. Punctele clientului revin la cât erau înainte
+   de bon, inclusiv cele folosite pentru reducere.
+2. Bonul se întoarce pe ecran, cu suma și reducerea de dinainte. Corectați ce era
+   greșit și apăsați din nou **Înregistrează**.
+3. Dacă greșit era clientul, apăsați **Alt client** și căutați-l pe cel corect.
+
+> Dacă bonul fiscal a fost deja scos, corectați-l și pe casa de marcat. Programul nu
+> ajunge acolo.
+
+Butonul merge **10 minute** (se schimbă din Administrare → Reguli) și doar pentru
+**ultimul** bon, făcut din contul dumneavoastră. Mai târziu, sau pentru un bon mai
+vechi, corectura o face responsabilul din fișa clientului.
 
 ---
 
@@ -239,6 +260,8 @@ bonul lui.
 
 ## 5. Ecranul Clienți
 
+Pentru responsabil și administrator.
+
 Lista completă, cu nivel, puncte, rulaj și data ultimei cumpărături.
 
 Dublu clic pe un rând deschide **fișa completă**, unde găsiți:
@@ -253,8 +276,7 @@ Fila „Istoricul punctelor” este răspunsul la întrebarea *„de ce am atât
 puncte?”*. Arată tot drumul, nu doar rezultatul.
 
 Butonul **„Retur din cumpărarea selectată”** face același retur ca pe ecranul
-Casă, pornit de la rândul ales în fila „Cumpărări”. Îl poate folosi oricine,
-inclusiv casierul. Coloana „Stare” arată cât s-a returnat din fiecare bon.
+Casă, pornit de la rândul ales în fila „Cumpărări”. Coloana „Stare” arată cât s-a returnat din fiecare bon.
 
 ### Datele personale ale clientului
 
@@ -276,14 +298,16 @@ Ambele cereri se rezolvă din fișa clientului.
 > exportați-le **înainte**. Copiile de siguranță mai vechi îl mai conțin până la
 > ștergerea lor automată, după numărul de zile stabilit în Administrare → Sistem.
 
-### Corecții și anulări (responsabil sau administrator)
+### Corecții și anulări
 
 - **Corecție de puncte** — adaugă sau scade puncte manual. Motivul este
   obligatoriu și rămâne în istoric.
 - **Anularea unei cumpărări** — selectați rândul în fila „Cumpărări”, apoi
   apăsați butonul. Punctele acordate se retrag. Dacă între timp clientul le-a
   cheltuit, soldul coboară la zero, dar nu devine negativ — programul vă
-  avertizează câte puncte nu au putut fi retrase.
+  avertizează câte puncte nu au putut fi retrase. Dacă pe bon s-a folosit o
+  reducere din puncte, punctele ei se întorc singure. Excepție fac bonurile
+  înregistrate înainte de versiunea 1.3: acolo anulați și recompensa, separat.
 - **Anularea unei recompense** — punctele se întorc în pachetele din care au fost
   luate, cu datele lor originale de expirare. Punctele ale căror pachete au
   expirat între timp nu se mai restituie, iar programul vă spune câte au fost.
@@ -292,9 +316,7 @@ Ambele cereri se rezolvă din fișa clientului.
 
 ## 6. Ecranul Rapoarte
 
-Casierul vede aici doar **vânzările lui**: bonurile, încasările, punctele
-acordate și recompensele înregistrate de el în perioada aleasă. Responsabilul și
-administratorul văd tot ce urmează.
+Pentru responsabil și administrator.
 
 **Starea programului** — câți clienți sunt înscriși, câți au cumpărat în
 ultimele 90 de zile, câte puncte nefolosite există și distribuția pe niveluri.
@@ -316,6 +338,9 @@ reguli, cu autorul fiecăreia.
 
 ## 7. Ecranul Administrare
 
+Responsabilul vede aici doar **Recompense** și **Campanii**. Restul filelor sunt ale
+administratorului.
+
 ### Reguli
 
 Tot ce ține de mecanica programului:
@@ -327,6 +352,7 @@ Tot ce ține de mecanica programului:
 | Valoarea unui punct | Folosită pentru estimările afișate și pentru calculul sumei datorate. |
 | Prag minim de revendicare | Sub acest sold nu se poate revendica nimic. |
 | Casierul trece și numărul bonului | Nebifat la început. Bifat, la casă apare încă un câmp, iar programul observă un bon trecut de două ori. |
+| Câte minute merge butonul „Am greșit” | Cât timp casierul își anulează singur ultimul bon. Zero = orice anulare trece prin responsabil. |
 | Valabilitate (luni) | După câte luni expiră punctele. Zero oprește expirarea. |
 | Avertizare înainte de expirare | Cu câte zile înainte apare avertismentul la casă. |
 | Bonus la înscriere / de zi de naștere | Zero dezactivează bonusul. |
@@ -520,7 +546,8 @@ Casierul și responsabilul cer una nouă administratorului. Administratorul apas
 Căutați-l după nume.
 
 **Am greșit suma pe un bon deja înregistrat.**
-Un responsabil anulează cumpărarea din fișa clientului, cu motiv, apoi o
+Imediat după înregistrare, apăsați **Am greșit** pe ecranul Casă. Dacă au trecut
+minutele, un responsabil anulează cumpărarea din fișa clientului, cu motiv, apoi o
 înregistrați corect.
 
 **Clientul a returnat un produs.**

@@ -19,27 +19,38 @@ public partial class AdminView : UserControl, IRefreshable
     {
         InitializeComponent();
 
-        var user = AppServices.Current.RequireUser;
+        // Responsabilul are recompensele și campaniile. Restul schimbă ceva pentru toți
+        // clienții sau ține de conturi și date, deci este al administratorului. Filele
+        // se scot, nu se ascund: nivelurile, câmpurile și logo-ul se salvează direct
+        // din ele, fără alt punct de verificare.
+        _isAdmin = AppServices.Current.RequireUser.CanConfigureProgram;
 
-        // Responsabilul vede rapoartele și catalogul, dar conturile și setările de
-        // sistem rămân la administrator.
-        if (!user.CanConfigureProgram)
+        if (!_isAdmin)
         {
-            UsersTab.Visibility = Visibility.Collapsed;
-            SystemTab.Visibility = Visibility.Collapsed;
+            foreach (var tab in new[] { RulesTab, TiersTab, FieldsTab, BrandingTab, UsersTab, SystemTab })
+                AdminTabs.Items.Remove(tab);
+
+            AdminTabs.SelectedIndex = 0;
+            SubtitleText.Text = "Recompensele și campaniile magazinului.";
         }
 
         Loaded += (_, _) => Refresh();
     }
 
+    private readonly bool _isAdmin;
+
     public void Refresh()
     {
         try
         {
-            LoadRules();
-            LoadTiers();
             LoadRewards();
             LoadCampaigns();
+
+            if (!_isAdmin)
+                return;
+
+            LoadRules();
+            LoadTiers();
             LoadFields();
             LoadBranding();
             LoadUsers();
@@ -86,7 +97,7 @@ public partial class AdminView : UserControl, IRefreshable
             !TryReadAmount(MinPurchaseBox, "valoarea minimă a bonului", out var minPurchase) ||
             !TryReadAmount(PointValueBox, "valoarea unui punct", out var pointValue) ||
             !TryReadInt(MinRedeemBox, "pragul minim de revendicare", out var minRedeem) ||
-            !TryReadInt(SelfVoidBox, "intervalul de anulare de către casier", out var selfVoid) ||
+            !TryReadInt(SelfVoidBox, "minutele butonului „Am greșit”", out var selfVoid) ||
             !TryReadInt(ValidityBox, "valabilitatea punctelor", out var validity) ||
             !TryReadInt(WarningDaysBox, "avertizarea de expirare", out var warningDays) ||
             !TryReadInt(WelcomeBox, "bonusul de înscriere", out var welcome) ||

@@ -133,11 +133,16 @@ public sealed class ReportingService
             VoidedPurchases = purchases.Count - valid.Count,
             ActiveCustomers = valid.Select(p => p.CustomerId).Distinct().Count(),
 
-            // Punctele acordate includ bonusurile, nu doar cele din cumpărături.
-            PointsIssued = transactions.Where(t => t.Points > 0).Sum(t => t.Points),
-            PointsRedeemed = transactions
-                .Where(t => t.Type == PointTransactionType.Redeemed)
-                .Sum(t => -t.Points),
+            // Punctele se socotesc ca vânzările: bonurile anulate nu contează, iar
+            // returul scade din ziua vânzării. La ele se adaugă bonusurile și corecțiile
+            // în plus. Punctele întoarse la anularea unei recompense nu sunt acordate a
+            // doua oară, deci rămân în afară.
+            PointsIssued = valid.Sum(p => Math.Max(0, p.PointsEarned - p.PointsReturned)) +
+                transactions
+                    .Where(t => t.Type is PointTransactionType.Welcome or PointTransactionType.Birthday
+                        or PointTransactionType.AdjustmentPlus)
+                    .Sum(t => t.Points),
+            PointsRedeemed = redemptions.Sum(r => r.PointsSpent),
             PointsExpired = transactions
                 .Where(t => t.Type == PointTransactionType.Expired)
                 .Sum(t => -t.Points),

@@ -151,6 +151,22 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Ultimul bon, cât timp casierul îl mai poate anula singur. -->
+                <Grid Margin="26,16,26,0"
+                      Visibility="{Binding IsIdentify, Converter={StaticResource BoolToVisibility}}">
+                    <Grid Visibility="{Binding UndoLabel, Converter={StaticResource TextToVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock x:Name="UndoText" Grid.Column="0" Text="{Binding UndoLabel}" TextWrapping="Wrap"
+                                   Style="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="Am greșit" Style="{StaticResource SecondaryButton}"
+                                Margin="14,0,0,0" Command="{Binding UndoCommand}" />
+                    </Grid>
+                </Grid>
+
                 <!-- ========================================== 2. Client nou ==== -->
                 <Border x:Name="EnrollPanel" Style="{StaticResource Card}" Padding="26"
                         Visibility="{Binding IsEnroll, Converter={StaticResource BoolToVisibility}}">
@@ -255,6 +271,8 @@
                                 <WrapPanel Margin="-8,6,0,0">
                                     <Button Content="Alt client" Style="{StaticResource GhostButton}"
                                             Command="{Binding RestartCommand}" />
+                                    <Button Content="Schimbă telefonul sau e-mailul"
+                                            Style="{StaticResource GhostButton}" Click="OnChangeContact" />
                                     <Button x:Name="FullRecordButton" Content="Vezi fișa completă"
                                             Style="{StaticResource GhostButton}" Click="OnOpenCustomer" />
                                 </WrapPanel>

@@ -197,8 +197,8 @@ public partial class FirstRunWindow : Window
             return;
 
         RoleHintText.Text = StaffRoleBox.SelectedIndex == 1
-            ? "Responsabilul face tot ce face casierul, plus corecții de puncte, anulări și rapoarte."
-            : "Casierul caută clienți, îi înscrie, înregistrează vânzări și acordă recompense.";
+            ? "Responsabilul are în plus lista clienților, rapoartele, corecțiile, anulările, recompensele și campaniile."
+            : "Casierul are doar ecranul Casă: clienți, vânzări, reduceri și retururi.";
     }
 
     private void OnAddStaff(object sender, RoutedEventArgs e)

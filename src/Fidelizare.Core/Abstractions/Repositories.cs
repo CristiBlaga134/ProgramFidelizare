@@ -115,6 +115,15 @@ public interface IPointsRepository
 
     int InsertTransaction(PointTransaction transaction);
 
+    /// <summary>
+    /// Leagă mișcarea care a plătit o recompensă de bonul pe care s-a folosit. Se face
+    /// în aceeași tranzacție cu vânzarea, imediat ce bonul primește un identificator.
+    /// </summary>
+    void LinkTransactionToPurchase(int transactionId, int purchaseId);
+
+    /// <summary>Bonul de care ține mișcarea, sau null dacă nu ține de niciunul.</summary>
+    int? GetPurchaseOfTransaction(int transactionId);
+
     IReadOnlyList<PointTransaction> GetTransactions(int customerId, int take = 200);
 
     IReadOnlyList<PointTransaction> GetTransactionsBetween(DateTime fromInclusive, DateTime toExclusive);
@@ -153,6 +162,9 @@ public interface IRedemptionRepository
     Redemption? GetById(int id);
 
     IReadOnlyList<Redemption> GetForCustomer(int customerId, int take = 100);
+
+    /// <summary>Recompensa neanulată folosită pe bonul dat, dacă a fost una.</summary>
+    Redemption? GetForPurchase(int purchaseId);
 
     int Insert(Redemption redemption);
 

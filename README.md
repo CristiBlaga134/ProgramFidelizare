@@ -60,6 +60,8 @@ Ecranul urmează conversația cu clientul:
 3. Se scrie **totalul bonului**. Punctele se scad abia la înregistrare, odată cu
    vânzarea, iar ecranul revine singur la prima întrebare.
 
+Un bon greșit se anulează cu **Am greșit**, în primele 10 minute, fără responsabil.
+
 Dacă nu are cont, i se face unul din trei câmpuri: nume, prenume, telefon sau e-mail.
 
 ---
@@ -106,7 +108,7 @@ ProgramFidelizare.slnx
 │   ├── Fidelizare.Data     Stocarea în SQLite: schemă, migrări, repository-uri.
 │   └── Fidelizare.App      Interfața WPF.
 ├── tests/
-│   └── Fidelizare.Tests    182 de teste: motorul de puncte, fluxul de la casă, retururile, copiile, datele personale, parolele, actualizările.
+│   └── Fidelizare.Tests    202 de teste: motorul de puncte, fluxul de la casă, retururile, copiile, datele personale, parolele, actualizările.
 └── docs/
 ```
 

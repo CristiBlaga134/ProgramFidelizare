@@ -37,8 +37,16 @@ public sealed class AppUser
 
     public DateTime? LastLoginAt { get; set; }
 
+    /// <summary>
+    /// Supravegherea magazinului: lista clienților, rapoartele, corecțiile, anulările,
+    /// recompensele și campaniile. Casierul are doar ecranul de casă.
+    /// </summary>
     public bool CanManagePoints => Role is UserRole.Manager or UserRole.Admin;
 
+    /// <summary>
+    /// Ce afectează toți clienții odată: reguli, niveluri, câmpuri, identitate, plus
+    /// conturile personalului și întreținerea datelor.
+    /// </summary>
     public bool CanConfigureProgram => Role is UserRole.Admin;
 
     public string RoleLabel => Role switch

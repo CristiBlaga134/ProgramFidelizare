@@ -266,6 +266,23 @@ internal sealed class RedemptionRepository : RepositoryBase, IRedemptionReposito
         return ReadAll(command);
     }
 
+    public Redemption? GetForPurchase(int purchaseId)
+    {
+        using var command = Command($"""
+            SELECT {Columns}
+            FROM Redemptions
+            WHERE IsVoided = 0
+              AND PointTransactionId IN (
+                  SELECT Id FROM PointTransactions WHERE PurchaseId = @purchase AND Type = @type)
+            LIMIT 1;
+            """);
+
+        command.With("@purchase", purchaseId);
+        command.With("@type", (int)PointTransactionType.Redeemed);
+
+        return ReadAll(command).FirstOrDefault();
+    }
+
     public int Insert(Redemption redemption)
     {
         using var command = Command("""

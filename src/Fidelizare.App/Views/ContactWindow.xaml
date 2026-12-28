@@ -1,0 +1,31 @@
+<Window x:Class="Fidelizare.App.Views.ContactWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Telefon și e-mail"
+        Width="440"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize">
+
+    <StackPanel Margin="26,22">
+        <TextBlock x:Name="NameText" Style="{StaticResource H1}" TextWrapping="Wrap" />
+        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"
+                   Text="După telefon sau e-mail îl găsești data viitoare. Ajunge unul singur." />
+
+        <TextBlock Text="TELEFON" Style="{StaticResource FieldLabel}" Margin="0,18,0,4" />
+        <TextBox x:Name="PhoneBox" Style="{StaticResource SearchBox}" />
+
+        <TextBlock Text="E-MAIL" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
+        <TextBox x:Name="EmailBox" Style="{StaticResource SearchBox}" />
+
+        <Border x:Name="ErrorBanner" Background="{StaticResource DangerSoft}"
+                CornerRadius="6" Padding="12,9" Margin="0,16,0,0" Visibility="Collapsed">
+            <TextBlock x:Name="ErrorText" Foreground="{StaticResource Danger}" TextWrapping="Wrap" />
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+            <Button Content="Renunță" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" IsCancel="True" />
+            <Button Content="Salvează" MinWidth="130" IsDefault="True" Click="OnSave" />
+        </StackPanel>
+    </StackPanel>
+</Window>

@@ -84,6 +84,7 @@ public sealed class PosViewModel : ViewModelBase
     private string _newContact = string.Empty;
     private bool _newConsent;
     private ExistingCustomer? _existing;
+    private UndoableSale? _undoable;
 
     /// <summary>
     /// Campania care s-ar aplica bonului curent. Se recalculează la schimbarea
@@ -114,6 +115,9 @@ public sealed class PosViewModel : ViewModelBase
         UseExistingCommand = new RelayCommand(() => SelectCustomer(_existing?.Customer));
         RecordSaleCommand = new RelayCommand(RecordSale, () => Summary is { Customer.IsActive: true });
         BirthdayBonusCommand = new RelayCommand(GrantBirthdayBonus, () => BirthdayBonusAvailable);
+        UndoCommand = new RelayCommand(UndoLastSale);
+
+        RefreshUndoable();
     }
 
     /// <summary>Anunță ecranul că s-a trecut la altă întrebare, ca să mute cursorul.</summary>
@@ -132,6 +136,7 @@ public sealed class PosViewModel : ViewModelBase
     public ICommand UseExistingCommand { get; }
     public ICommand RecordSaleCommand { get; }
     public ICommand BirthdayBonusCommand { get; }
+    public ICommand UndoCommand { get; }
 
     // ------------------------------------------------------------------ Pasul
 
@@ -141,6 +146,10 @@ public sealed class PosViewModel : ViewModelBase
         private set
         {
             _step = value;
+
+            if (value == PosStep.Identify)
+                RefreshUndoable();
+
             OnPropertyChanged(nameof(Step), nameof(IsIdentify), nameof(IsEnroll), nameof(IsSale));
             StepChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -227,6 +236,71 @@ public sealed class PosViewModel : ViewModelBase
 
         OnPropertyChanged(nameof(ShowResultList));
         Step = PosStep.Identify;
+    }
+
+    // --------------------------------------------------------- „Am greșit”
+
+    /// <summary>Ultima operațiune a casierului, cât timp o mai poate anula singur. Gol altfel.</summary>
+    public string UndoLabel => _undoable switch
+    {
+        null => string.Empty,
+        { Purchase: { } purchase } =>
+            $"Ultimul bon: {_undoable.Customer.FullName}, {purchase.NetAmount:N2} lei, la {purchase.OccurredAt:HH:mm}.",
+        _ => $"Ultimul produs dat: {_undoable.Redemption!.RewardName}, {_undoable.Customer.FullName}, " +
+             $"la {_undoable.OccurredAt:HH:mm}.",
+    };
+
+    /// <summary>Reia ultima operațiune. Se cheamă și periodic, fiindcă dreptul expiră după câteva minute.</summary>
+    public void RefreshUndoable()
+    {
+        _undoable = _loyalty.GetUndoableSale(_services.RequireUser);
+        OnPropertyChanged(nameof(UndoLabel));
+    }
+
+    /// <summary>
+    /// Anulează ultimul bon și îl aduce înapoi pe ecran, cu aceeași sumă și aceeași
+    /// reducere: de obicei e greșită o singură cifră, nu tot.
+    /// </summary>
+    private void UndoLastSale()
+    {
+        if (_undoable is not { } undoable)
+            return;
+
+        var question = undoable.Purchase is { } purchase
+            ? $"Anulezi bonul de {purchase.NetAmount:N2} lei al clientului {undoable.Customer.FullName}?\n\n" +
+              "Punctele revin la cât erau înainte de bon. Apoi îl poți înregistra corect."
+            : $"Anulezi „{undoable.Redemption!.RewardName}”, dat clientului {undoable.Customer.FullName}?\n\n" +
+              "Punctele se întorc la client. Cere înapoi produsul.";
+
+        if (!Dialogs.Confirm(question))
+            return;
+
+        var result = _loyalty.UndoSale(undoable, _services.RequireUser);
+
+        if (result.Failed)
+        {
+            RefreshUndoable();
+            SetStatus(StatusKind.Error, result.Error!);
+            return;
+        }
+
+        SelectCustomer(undoable.Customer);
+
+        if (undoable.Purchase is null)
+        {
+            SetStatus(StatusKind.Success, "Produsul a fost anulat.",
+                $"{ShortName} are din nou {PointsText.Of(PointsBalance)}.");
+            return;
+        }
+
+        if (RewardChoices.FirstOrDefault(c => c.Reward is not null && c.Reward.Id == undoable.Redemption?.RewardId) is { } used)
+            used.IsSelected = true;
+
+        GrossAmount = AmountParser.Format(undoable.Purchase.GrossAmount);
+        ReceiptNumber = undoable.Purchase.ReceiptNumber ?? string.Empty;
+
+        SetStatus(StatusKind.Warning, "Bonul a fost anulat. Corectează-l și înregistrează din nou.",
+            "Dacă bonul fiscal a fost deja scos, corectează-l și pe casa de marcat. Dacă era alt client, apasă „Alt client”.");
     }
 
     // ------------------------------------------------------- 2. Client nou

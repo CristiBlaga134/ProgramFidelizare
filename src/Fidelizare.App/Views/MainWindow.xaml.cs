@@ -43,9 +43,9 @@ public partial class MainWindow : Window
         UserNameText.Text = user.Username;
         UserRoleText.Text = user.RoleLabel;
 
-        // Casierul nu are ce căuta în configurarea programului, deci intrarea
-        // nici nu apare. Restricția este oricum aplicată și în servicii.
-        NavAdmin.Visibility = user.Role is UserRole.Manager or UserRole.Admin
+        // Casierul are un singur ecran, deci nu are între ce alege: lista clienților,
+        // cu cât a cheltuit fiecare, și rapoartele sunt ale responsabilului.
+        NavPanel.Visibility = user.CanManagePoints
             ? Visibility.Visible
             : Visibility.Collapsed;
 

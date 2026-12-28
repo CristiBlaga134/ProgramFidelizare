@@ -181,7 +181,8 @@ public partial class CustomerDetailWindow : Window
             $"Cumpărare din {purchase.OccurredAt:dd.MM.yyyy}, {purchase.NetAmount:N2} lei, " +
             $"{purchase.PointsEarned} puncte acordate" +
             (purchase.HasReturns ? $", din care {purchase.PointsReturned} retrase deja prin retur" : "") + ".\n\n" +
-            "Punctele acordate vor fi retrase. Dacă între timp au fost cheltuite, " +
+            "Punctele acordate vor fi retrase, iar cele folosite pentru o reducere pe acest bon " +
+            "se întorc la client. Dacă punctele acordate au fost între timp cheltuite, " +
             "soldul va fi adus la zero fără a deveni negativ.",
             "MOTIVUL ANULĂRII",
             "Anulează cumpărarea")

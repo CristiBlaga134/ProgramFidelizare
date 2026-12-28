@@ -10,14 +10,14 @@
 
         <StackPanel Grid.Row="0">
             <TextBlock Text="Administrare" Style="{StaticResource H1}" />
-            <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"
+            <TextBlock x:Name="SubtitleText" Style="{StaticResource Muted}" Margin="0,4,0,0"
                        Text="Regulile programului, nivelurile, catalogul de recompense și conturile personalului." />
         </StackPanel>
 
-        <TabControl Grid.Row="1" Margin="0,14,0,0">
+        <TabControl x:Name="AdminTabs" Grid.Row="1" Margin="0,14,0,0">
 
             <!-- =========================================== Reguli ==== -->
-            <TabItem Header="Reguli">
+            <TabItem Header="Reguli" x:Name="RulesTab">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
                     <StackPanel MaxWidth="880" HorizontalAlignment="Left">
 
@@ -74,17 +74,6 @@
                                                    Text="Sub acest sold nu se poate revendica nicio recompensă." />
                                     </StackPanel>
                                 </Grid>
-
-                                <!-- Ascuns cât timp la casă nu există o corectură a casierului: reducerea se
-                                     alege odată cu bonul, deci greșeala se îndreaptă înainte de înregistrare. -->
-                                <StackPanel Margin="0,14,0,0" MaxWidth="400" HorizontalAlignment="Left"
-                                            Visibility="Collapsed">
-                                    <TextBlock Text="CASIERUL ÎȘI POATE ANULA RECOMPENSA (MINUTE)"
-                                               Style="{StaticResource FieldLabel}" />
-                                    <TextBox x:Name="SelfVoidBox" />
-                                    <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                               Text="Cât timp după acordare casierul își poate corecta singur greșeala, fără să cheme responsabilul. Zero înseamnă că orice anulare trece prin responsabil." />
-                                </StackPanel>
                             </StackPanel>
                         </Border>
 
@@ -95,6 +84,14 @@
                                           Margin="0,14,0,0" />
                                 <TextBlock Style="{StaticResource Caption}" Margin="24,4,0,0" TextWrapping="Wrap"
                                            Text="Cu el, programul observă un bon trecut de două ori, iar returul se poate căuta după număr. Fără el, casierul are un câmp mai puțin de completat." />
+
+                                <StackPanel Margin="0,16,0,0" MaxWidth="400" HorizontalAlignment="Left">
+                                    <TextBlock Text="CÂTE MINUTE MERGE BUTONUL „AM GREȘIT”"
+                                               Style="{StaticResource FieldLabel}" />
+                                    <TextBox x:Name="SelfVoidBox" />
+                                    <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                               Text="Cât timp casierul își poate anula singur ultimul bon. Zero înseamnă că orice anulare trece prin responsabil." />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
@@ -230,7 +227,7 @@
             </TabItem>
 
             <!-- ========================================= Niveluri ==== -->
-            <TabItem Header="Niveluri">
+            <TabItem Header="Niveluri" x:Name="TiersTab">
                 <Grid Margin="0,10,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -380,7 +377,7 @@
             </TabItem>
 
             <!-- ==================================== Câmpuri pe client ==== -->
-            <TabItem Header="Câmpuri client">
+            <TabItem Header="Câmpuri client" x:Name="FieldsTab">
                 <Grid Margin="0,10,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

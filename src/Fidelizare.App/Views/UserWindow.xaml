@@ -37,9 +37,9 @@
                 <Border Style="{StaticResource Banner}" Margin="0,10,0,0">
                     <StackPanel>
                         <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
-                                   Text="Casier: caută clienți, înregistrează vânzări, acordă recompense." />
+                                   Text="Casier: doar ecranul Casă. Caută și înscrie clienți, vânzări, reduceri, retururi." />
                         <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"
-                                   Text="Responsabil: în plus, corecții de puncte, anulări și acces la rapoarte." />
+                                   Text="Responsabil: în plus, lista clienților, rapoarte, corecții, anulări, recompense și campanii." />
                         <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"
                                    Text="Administrator: în plus, regulile programului și gestiunea conturilor." />
                     </StackPanel>

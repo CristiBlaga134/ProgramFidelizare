@@ -33,7 +33,7 @@
                                Margin="0,3,0,0" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <StackPanel Grid.Row="1">
+                <StackPanel x:Name="NavPanel" Grid.Row="1">
                     <RadioButton x:Name="NavPos" Style="{StaticResource NavButton}"
                                  Content="Casă" IsChecked="True" Checked="OnNavigate" Tag="pos" />
                     <RadioButton x:Name="NavCustomers" Style="{StaticResource NavButton}"

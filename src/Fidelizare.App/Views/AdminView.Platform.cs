@@ -191,9 +191,6 @@ public partial class AdminView
 
     private void LoadBranding()
     {
-        if (BrandingTab.Visibility != Visibility.Visible)
-            return;
-
         var rules = AppServices.Current.Loyalty.GetRules();
 
         AccentBox.Text = rules.AccentColorHex;
